@@ -1,0 +1,4 @@
+# Versions used to produce the numbers, tables and figures of the paper (Python 3.13.18).
+numpy==2.5.3
+scipy==1.18.1
+matplotlib==3.11.2

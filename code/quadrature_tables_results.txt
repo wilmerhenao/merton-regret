@@ -1,0 +1,16 @@
+[1] Table 2: cumulative expected plug-in Sharpe-ratio regret (exact, quadrature), |theta| = 0.5, phi_1 = 0
+   d= 3 d/s=12 kappa=2.554  regret at N=10,100,1000: 3.2603, 8.8178, 14.6831   kappa H_{N-1}: 7.224, 13.221, 19.113
+   d=10 d/s=40 kappa=10.986  regret at N=10,100,1000: 4.4720, 19.3502, 42.7838   kappa H_{N-1}: 31.080, 56.880, 82.226
+   d=10: increase from N=100 to N=1000 23.434; kappa log 10 = 25.297
+[2] Table 3: d, |theta|, breakeven d/|theta|^2, share at 20 years, first year with share >= 0.9 (share the year before and in that year)
+     5 0.3    55.56 0.47990   217 (0.899935, 0.900357)
+     5 0.5    20.00 0.67192    86 (0.898977, 0.900056)
+     5 0.7    10.20 0.77499    51 (0.898993, 0.900824)
+    10 0.3   111.11 0.34140   466 (0.899854, 0.900044)
+    10 0.5    40.00 0.50780   185 (0.899680, 0.900165)
+    10 0.7    20.41 0.61878   109 (0.899996, 0.900828)
+    30 0.3   333.33 0.15640  1467 (0.899993, 0.900053)
+    30 0.5   120.00 0.24662   580 (0.899852, 0.900005)
+    30 0.7    61.22 0.31995   338 (0.899747, 0.900013)
+[3] Remark 3.7: rho_d(sqrt d) over 2 <= d <= 100 in [0.7075, 0.7140]; plug-in share after d/s years, s = 0.25: d=2: 0.6764, d=5: 0.6719, d=10: 0.6674, d=30: 0.6637, d=100: 0.6623
+[4] Introduction, d=10, |theta|=0.5: breakeven 40 years; share >= 1/2 from year 20 (share 0.5078); share >= 0.9 from year 185; breakeven with 3 factors 12, with 30 assets 120

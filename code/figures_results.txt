@@ -1,0 +1,2 @@
+Figure 2(a): d=10, |theta|=0.5: Qd = 45.21; plug-in regret at N=10,100,1000: 4.47 19.35 42.78; lower bound: 3.70 11.14 17.41 40.23 (at N=10, 45, 100, 1000); plug-in at N=45: 12.72
+Figure 2(b): d=5, |theta|=0.5: N=1e4: prices 24.59, ETP 333.98; N=1e5: prices 30.35, ETP 1098.87; ETP regret exceeds the price regret from N = 38 on (stays above: True); ETP below its bound everywhere: True
