@@ -27,7 +27,8 @@
 \fancyhead[RE]{\footnotesize\sffamily\@shortheadauthor}
 \fancyhead[LE,RO]{\footnotesize\sffamily\thepage}
 \renewcommand{\maketitle}{\par\begingroup\raggedright\sffamily
-  {\small\@versionline\par}\vskip .45em\hrule height .65pt\vskip 2.9em
+  {\small\@versionline\ifdefined\zenodoDOI\ifx\zenodoDOI\empty\else
+    \hfill\href{https://doi.org/\zenodoDOI}{DOI \zenodoDOI}\fi\fi\par}\vskip .45em\hrule height .65pt\vskip 2.9em
   {\fontsize{13}{16}\selectfont\bfseries\@title\par}\vskip 1.5em
   {\large\bfseries\let\and\unskip\@author\par}\vskip 2em\endgroup
   \thispagestyle{empty}}

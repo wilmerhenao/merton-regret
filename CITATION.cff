@@ -3,8 +3,9 @@ type: software
 message: "Please cite the accompanying preprint when using the numerical results."
 title: "Replication code for How Long Does It Take to Learn a Portfolio?"
 authors:
-  - family-names: "Emisser Henao"
-    given-names: "Wilmer"
+  - family-names: "Henao"
+    given-names: "Wilmer Emisser"
+    orcid: "https://orcid.org/0000-0002-7441-8536"
 repository-code: "https://github.com/wilmerhenao/merton-regret"
 url: "https://wilmerhenao.github.io/papers/merton-regret/"
 version: "1.0.0"
@@ -19,10 +20,12 @@ preferred-citation:
   type: unpublished
   title: "How Long Does It Take to Learn a Portfolio? Sharp Regret Bounds for Mean-Variance and Merton Investors"
   authors:
-    - family-names: "Emisser Henao"
-      given-names: "Wilmer"
+    - family-names: "Henao"
+      given-names: "Wilmer Emisser"
+      orcid: "https://orcid.org/0000-0002-7441-8536"
   year: 2026
   month: 12
   version: "1"
   notes: "Preprint"
+  doi: "10.5281/zenodo.25551960"
   url: "https://wilmerhenao.github.io/papers/merton-regret/"

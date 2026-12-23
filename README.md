@@ -4,7 +4,7 @@
 
 Wilmer Emisser Henao · Preprint version 1 · December 2026
 
-[Paper and interactive example](https://wilmerhenao.github.io/papers/merton-regret/) · [Read the PDF](https://wilmerhenao.github.io/papers/merton-regret/merton-regret.pdf) · [BibTeX](https://wilmerhenao.github.io/papers/merton-regret/citation.bib)
+[Paper and interactive example](https://wilmerhenao.github.io/papers/merton-regret/) · [Read the PDF](https://wilmerhenao.github.io/papers/merton-regret/merton-regret.pdf) · [BibTeX](https://wilmerhenao.github.io/papers/merton-regret/citation.bib) · [DOI 10.5281/zenodo.25551960](https://doi.org/10.5281/zenodo.25551960)
 
 This repository reproduces the paper’s numerical results for investors who observe asset prices or only their own wealth. All markets are synthetic. The calculations use closed forms, numerical quadrature and Monte Carlo simulations with fixed seeds.
 
