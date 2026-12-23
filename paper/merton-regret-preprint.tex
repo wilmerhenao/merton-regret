@@ -1,0 +1,1002 @@
+\documentclass{preprint}
+\usepackage{graphicx}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{booktabs}
+\usepackage{placeins}
+
+\renewcommand{\topfraction}{0.85}\renewcommand{\bottomfraction}{0.7}\renewcommand{\textfraction}{0.12}\renewcommand{\floatpagefraction}{0.8}
+\newpaperremark{remark}{Remark}
+\newpaperremark{example}{Example}
+\newpaperthm{assumption}{Assumption}
+\crefname{assumption}{Assumption}{Assumptions}
+\providecommand{\kwsep}{,\space}
+\providecommand{\titlebreak}{\space}
+
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\Prob}{\mathbb{P}}
+\newcommand{\F}{\mathcal{F}}
+\newcommand{\tr}{\operatorname{tr}}
+\newcommand{\SR}{\mathrm{SR}}
+\newcommand{\Reg}{\mathcal{R}}
+\newcommand{\T}{\top}
+\newcommand{\Jz}{J_0}
+\newcommand{\ETP}{\mathrm{ETP}}
+\newcommand*{\zenodoDOI}{}
+
+\headers{How long does it take to learn a portfolio?}{W. E. Henao}
+
+\title{How Long Does It Take to Learn a Portfolio?\titlebreak Sharp Regret Bounds for Mean-Variance and Merton Investors}
+\author{Wilmer Emisser Henao}
+
+\ifpdf\hypersetup{pdftitle={How Long Does It Take to Learn a Portfolio?},pdfauthor={W. E. Henao}}\fi
+
+\begin{document}
+\versionline{Preprint, version 1, December 2026}
+\maketitle
+
+\begin{abstract}
+How much return history does an investor need to learn a portfolio? We study a price taker in a Black--Scholes market with $d\ge2$ risky assets, known covariance and unknown expected returns. We measure regret by the cumulative shortfall from an investor who knows the drift. With continuous price observations, minimax Sharpe-ratio regret grows nearly linearly at first and logarithmically thereafter. For a weak signal the transition takes about $d/|\theta|^2$ years, where $|\theta|$ is the tangency Sharpe ratio. The plug-in rule attains the local asymptotic minimax coefficient of $\log N$ over $N$ episodes. This coefficient separates the cost of estimating the portfolio direction from the cost of estimating leverage. For power utility with risk aversion $\gamma$, episode length $T$ and $|\theta|\le B$, minimax certainty-equivalent regret equals $\frac{d}{2\gamma}\log(1+NB^2T/d)$ up to an explicit error bounded independently of $N$. When the investor observes only her wealth, each nonzero position reveals one noisy projection of the drift. Minimax regret then grows as $d\sqrt N$ under either criterion.
+\end{abstract}
+
+\begin{keywords}
+estimation risk\kwsep mean-variance portfolio\kwsep Merton problem\kwsep reinforcement learning\kwsep regret\kwsep local asymptotic minimax\kwsep linear bandits
+\end{keywords}
+
+\begin{MSCcodes}
+91G10\kwsep 93E35\kwsep 62L05\kwsep 62C20
+\end{MSCcodes}
+
+\section{Introduction}\label{sec:intro}
+
+Merton~\cite{merton1980} observed that expected returns are learned slowly. In the Black--Scholes model with known covariance, the precision of a drift estimate increases with the length of the observation period, and more frequent sampling over that period adds no information about the drift. Estimation risk had entered portfolio choice a few years earlier with Klein and Bawa~\cite{klein1976}, and it has remained central since~\cite{barberis2000,brennan1998,xia2001,kan2007}. For a Merton investor, Rogers~\cite{rogers2001} found that uncertainty about the drift typically costs more than reviewing the portfolio only at discrete dates, and DeMiguel, Garlappi, and Uppal~\cite{demiguel2009} found that in their calibration the estimated tangency portfolio needs centuries of data to beat equal weights. We ask when the cost of learning begins to fall and how the answer depends on what the investor can observe.
+
+Our starting point is the recent literature on continuous-time reinforcement learning for portfolios. It began with the exploratory formulation of Wang, Zariphopoulou, and Zhou~\cite{wang2020a}. Jia and Zhou~\cite{jia2022,jia2023} added policy evaluation and q-learning, and the methods have been applied to mean-variance selection~\cite{wang2020b,dai2023mv,huang2026a,chen2026}, to Merton's problem with factors~\cite{dai2023} and to linear-quadratic control~\cite{basei2022,huang2025,huang2026b,szpruch2024,szpruch2026}. We measure performance by regret, the shortfall relative to an investor who knows the parameters (the oracle), summed over $N$ episodes. In each episode the investor holds one policy for a fixed period (\cref{sec:market,sec:criteria}). For multi-asset Black--Scholes markets, Huang, Jia, and Zhou~\cite{huang2026a} prove Sharpe-ratio regret $O(\sqrt{N}\,\mathrm{polylog}\,N)$ for their actor-critic algorithm and leave open whether this rate can be improved. Dai, Dong, Jia, and Zhou~\cite{dai2023}, Huang, Jia, and Zhou~\cite[Sect.~3.1]{huang2026a}, Au~\cite[Prop.~2.2 and Sect.~6.1]{au2026} and Chen, Yu, and Zhao~\cite{chen2026} all observe that a price taker gains no information from trial and error, because prices evolve in the same way whatever she holds. This distinction leads to two statistical experiments. Prices reveal every return, whereas wealth reveals the return along a chosen direction. We derive the cost of learning in each experiment.
+
+\paragraph{Contributions.} The market (\cref{sec:setup}) is a $d$-asset Black--Scholes model with volatility matrix $\sigma$, known covariance $\Sigma=\sigma\sigma^\T$ and unknown excess drift $b$. The market price of risk is $\theta=\sigma^{-1}b$, so $|\theta|$ is the Sharpe ratio of the tangency portfolio. An episode lasts $T$ years, and $s=|\theta|^2T$ is the squared Sharpe ratio of one episode.
+
+\begin{enumerate}
+\item \emph{A kernel representation of the Sharpe ratio} (Lemmas~\ref{lem:srform}--\ref{lem:max}). Consider the feedback policy $u=-\phi(X-w)$, which invests dollar amounts $u$ proportional to the gap between wealth $X$ and a target $w$ above initial wealth. Huang, Jia, and Zhou~\cite[Appendix~G.4, (80)]{huang2026a} give the Sharpe ratio of terminal wealth for this policy. For nonzero $\phi$ and $\theta$ we write their formula as
+\[
+  \SR(\phi)=\SR^*\cos\angle(\Phi(\sigma^\T\phi),\Phi(\theta)).
+\] Here $\Phi$ is the feature map of the kernel $e^{T\langle u,v\rangle}-1$ and $\SR^*=\sqrt{e^s-1}$ is the oracle Sharpe ratio, that of an investor who knows $b$. Chen, Yu, and Zhao~\cite[Lemma~2]{chen2026} give the one-asset formula for their limiting policy.
+\item \emph{Non-asymptotic minimax regret} (\cref{thm:nonasym}). Uniformly in $d\ge2$, $0<s\le d$ and $N$, the minimax Sharpe-ratio regret over all drifts with the same tangency Sharpe ratio and the regret of the plug-in rule, which treats the current drift estimate as the truth, both lie within absolute constant factors of $\SR^*Qd\log(1+N/(Qd))$, where $Q=(1-e^{-s})^{-1}\sim1/s$ as $s\downarrow0$. So regret grows nearly linearly during a \emph{burn-in} of about $Qd$ episodes and logarithmically after it.
+\item \emph{The leading constant} (\cref{thm:sr-upper,thm:sr-lower}, Corollary~\ref{cor:minimax} and Proposition~\ref{prop:laplace}). For $\theta\ne0$ plug-in regret is $\kappa\log N+O(1)$, where $\kappa=(d-\chi(s))\,\frac{\mathrm d}{\mathrm ds}\SR^*(s)$ and $\chi(s)=s/(e^s-1)$. The coefficient $\kappa$ is locally asymptotically minimax. No rule improves on it uniformly in a neighborhood of $\theta$. In the coordinates $\theta$, the trace of the oracle Hessian divided by $2T$ overstates $\kappa$ by $s\,\mathrm d\SR^*/\mathrm ds$. This correction reflects the convexity of a fixed policy's Sharpe ratio in the drift.
+\item \emph{CRRA utility} (\cref{thm:crra} and Corollary~\ref{cor:cash}). For a Merton investor, whose power utility has constant relative risk aversion (CRRA) $\gamma$, the minimax certainty-equivalent regret over market prices of risk $|\theta|\le B$ is $\frac{d}{2\gamma}\log(1+NB^2T/d)$ up to an additive term between $-3d^{1/3}/\gamma$ and $B^2T/(2\gamma)$. We obtain the upper bound by shrinking the plug-in rule toward cash with a prior worth $d/B^2$ years of data.
+\item \emph{Factor structure and predictors} (Corollary~\ref{cor:factor} and \cref{thm:factor}). If $b=\mathcal L\lambda$ with known loadings $\mathcal L$ of full column rank $K$ and unknown premia $\lambda$, the price-based bounds hold with $K$ in place of $d$. We also consider a drift linear in observed exogenous predictors independent of the return shocks. For log utility with continuous updating, we bound minimax regret over an operator-norm ball of standardized coefficients. For each predictor path it equals $d/2$ times the log-determinant of the regularized information matrix up to a bounded error.
+\item \emph{Price observation and wealth observation} (\cref{thm:wealth,thm:wealth-crra}). To isolate the role of exploration, we compare two investors in the same market, one who sees all asset prices and one who knows her own trades and observes only the resulting wealth path. Each nonzero position gives a noisy observation of the projection of the drift onto the chosen direction. The size of the position affects her reward but provides no further information. For $d\ge2$ and large $N$, minimax regret under both the Sharpe-ratio and the CRRA criteria grows like $d\sqrt N$ with wealth observations and like $d\log N$ with prices.
+\end{enumerate}
+
+\paragraph{Numerical illustration.} For small $s$ the burn-in lasts about $d/|\theta|^2$ calendar years. With ten assets, a tangency Sharpe ratio of $0.5$ and annual episodes, the plug-in investor's expected Sharpe ratio reaches half the oracle value after $20$ years and $90\%$ after $185$ years (\cref{tab:years,fig:learning}). Her expected certainty-equivalent growth matches that of cash after $40$ years and exceeds it thereafter (Corollary~\ref{cor:cash}). The two criteria penalize errors in leverage differently. For CRRA utility the expected cost of estimation is $d/(2\gamma t)$ per year after $t$ years of data, against an oracle growth rate above cash of $|\theta|^2/(2\gamma)$. With three priced factors and the same Sharpe ratio the cash breakeven falls to twelve years, and with thirty unstructured assets it rises to a hundred and twenty (Corollary~\ref{cor:factor}). These calculations assume constant parameters and known covariance. For small $s$ and $d\ge2$, nearly all of $\kappa$ comes from estimating the \emph{direction} of the tangency portfolio (Corollary~\ref{cor:split}). Fixing the direction in advance avoids the $d-1$ directional terms, each equal to $\mathrm d\SR^*/\mathrm ds$, but any fixed error in direction incurs regret linear in $N$.
+
+\paragraph{Scope.} Except in \cref{thm:wealth,thm:wealth-crra}, the investor observes prices, as in Huang, Jia, and Zhou~\cite{huang2026a}, Dai, Dong, Jia, and Zhou~\cite{dai2023} and Chen, Yu, and Zhao~\cite{chen2026}. The lower bounds hold for every learning rule (Definition~\ref{def:rule}). The upper bounds are attained by model-based rules, which estimate the drift within the Black--Scholes model. The bounds are therefore a benchmark for any algorithm, model-free or not. Price impact would make the data depend on the trades and lies outside the model. Transaction costs do not change the information structure of Lemma~\ref{lem:suff}, and we do not study their effect on regret here.
+
+\paragraph{Relation to the literature.} For one asset, logarithmic utility and a Gaussian prior of variance $c$ on the drift, Browne and Whitt~\cite[p.~1169, (58)]{browne1996} obtain a loss of $\frac12\log(1+cT/\sigma^2)$ over $T$ years at volatility $\sigma$. Their investor updates continuously. Restricting decisions to episode boundaries gives the sum in \cref{thm:crra}(b). In continuous time, Proposition~\ref{prop:bayes-factor} identifies the Bayes loss for several assets and predictors with mutual information. This is a Gaussian case of the information identities of Duncan~\cite{duncan1970}, Amendinger, Imkeller, and Schweizer~\cite{amendinger1998} and Ankirchner, Dereich, and Imkeller~\cite{ankirchner2006}.
+
+Kan and Zhou~\cite{kan2007} compute the one-period certainty-equivalent loss of the plug-in rule. With known covariance their formula gives the cash breakeven in Corollary~\ref{cor:cash} directly. Kato~\cite{kato2026} obtains sharp minimax and Bayes bounds for one-period expected-utility regret in a regular parametric model. Siegel and Woodgate~\cite{siegel2007} give first-order losses of estimated mean-variance portfolios. For a static tangency portfolio, Paulsen and S\"{o}hl~\cite{paulsen2020} obtain a first-order relative loss in out-of-sample Sharpe ratio of $(d-1)/(2|\theta|^2t)$ after $t$ years of data. Kan, Wang, and Zheng~\cite{kan2024} study the expected out-of-sample Sharpe ratio with estimated covariance.
+
+Universal portfolios~\cite{cover1991,jamshidian1992,cuchiero2019} compete with long-only rebalanced portfolios. Cover's guarantee allows arbitrary positive price relatives. For exp-concave losses with bounded gradients on a bounded domain, the online Newton step~\cite{hazan2007} gives logarithmic regret. The Merton investor may borrow or sell short.
+
+In reinforcement learning for control, Basei, Guo, Hu, and Zhang~\cite{basei2022} show that a least-squares algorithm has regret $O(\log N\log\log N)$ over $N$ episodes, and Szpruch, Treetanthiploet, and Zhang~\cite{szpruch2026} prove $O((\log N)^2)$ when greedy policies explore by themselves. Blanchet, Hao, and Xu~\cite{blanchet2026} prove step-size-uniform $O(\log N)$ regret for Euler discretizations of controlled diffusions with action-independent volatility under stability conditions, and $O(\log N\log\log N)$ with high probability for a model-based algorithm when the drift is linear in unknown parameters.
+
+For the linear-quadratic regulator with known dynamics and disturbance moments in a Gelbrich ball (a Wasserstein-type ambiguity set), Fiechtner and Blanchet~\cite{fiechtner2026} find minimax regret $c(\log H-\log\log H)+O(1)$ over $H$ stages. For the linear-quadratic regulator with unknown dynamics, Abbasi-Yadkori and Szepesv\'{a}ri~\cite{abbasiyadkori2011lqr} obtain regret of the order of the square root of the horizon, Shirani Faradonbeh and Shirani Faradonbeh~\cite{shiranifaradonbeh2023} the same order for linear diffusions, and Simchowitz and Foster~\cite{simchowitz2020} show that this order is unavoidable when the controlled dynamics are unknown. Cassel, Cohen, and Koren~\cite{cassel2020} obtain logarithmic regret when part of the dynamics is known. Mania, Tu, and Recht~\cite{mania2019} show that the suboptimality of certainty equivalence, which acts on estimated parameters as if they were exact, is quadratic in the parameter error, and our plug-in upper bounds rest on the same fact.
+
+Wan et al.~\cite{wan2024} show that exogenous dynamics alone give minimax regret of order $\sqrt N$, and Liang et al.~\cite{liang2026} prove that pure exploitation attains this order up to logarithmic factors. In contextual bandits, greedy rules are rate optimal when the contexts are diverse enough~\cite{bastani2021}. In our setting the logarithmic rate depends both on the exogeneity of prices and on the curvature of the objective. Shah, Khurshid, and Ghatak~\cite{shah2025} obtain a logarithmic, instance-dependent bound for a finite set of Gaussian arms under a Sharpe-ratio objective.
+
+The wealth-only investor faces a linear bandit on the unit sphere. For linear rewards Rusmevichientong and Tsitsiklis~\cite[Thms.~2.1 and~3.1]{rusmevichientong2010} prove a Bayes lower bound of order $d\sqrt N$ under a Gaussian prior and give a phased exploration and exploitation policy with a matching upper bound. See also Dani, Hayes, and Kakade~\cite{dani2008} and Lattimore and Szepesv\'{a}ri~\cite[Ch.~24]{lattimore2020}. A similar trade-off between information and regret arises in dynamic pricing~\cite{broder2012,keskin2014}. Here the observation is linear in the drift, but the investor chooses leverage as well as direction. We derive local lower bounds and construct a phased rule for each of the two portfolio losses.
+
+In a one-stock Black--Scholes market, Dai, Dong, Jia, and Zhou~\cite[Thm.~4]{dai2023} bound both the mean squared parameter error and the expected equivalent relative wealth loss of their Merton learner by $O((\log n)/n)$ at any fixed positive temperature, the weight on policy entropy. Summing the latter bound gives an upper bound of $O((\log N)^2)$ for their cumulative loss. Chen, Yu, and Zhao~\cite[Thm.~7]{chen2026} obtain, in their stationary specialization, a last-iterate Sharpe-ratio error of order $\log\log n/n$ in probability for one asset. Both results concern particular learning rules.
+
+Two features of our analysis account for the sharp price-based bounds. Our kernel representation of the feedback Sharpe ratio derived by Huang, Jia, and Zhou~\cite{huang2026a} allows us to optimize leverage along each direction. This yields a finite-sample bound on the sphere. Allowing the tangency Sharpe ratio to vary locally adds a leverage term to the H\'{a}jek--Le Cam constant (\cref{rem:lecam}), which we recover by a finite-sample van Trees argument (\cref{lem:vt}).
+
+\paragraph{Organization.} \Cref{sec:setup} states the main results. \Cref{sec:geometry,sec:proofs-sr} develop the geometry of the Sharpe ratio and prove the regret bounds. \Cref{sec:crra,sec:factor,sec:wealth} treat CRRA utility, factor structures and predictors, and wealth-only observation, respectively. \Cref{sec:numerics} translates the bounds into calendar time and compares the two observation schemes. \Cref{sec:discussion} concludes with open questions.
+
+\section{Model and main results}\label{sec:setup}
+
+We write $I_d$ for the $d\times d$ identity, $x_+=\max\{x,0\}$ and $\log^+x=\max\{\log x,0\}$ for $x>0$, with $\log^+0=0$.
+
+\subsection{Market and information}\label{sec:market}
+
+On a filtered probability space $(\Omega,\F,(\F_t),\Prob)$ carrying a $d$-dimensional Brownian motion $W$, a riskless asset earns the constant rate $r$ and $d$ stocks follow
+\begin{equation}\label{eq:market}
+\frac{dS^i_t}{S^i_t}=\mu_i\,dt+\sum_{j=1}^d\sigma_{ij}\,dW^j_t,\qquad i=1,\dots,d,
+\end{equation}
+with $\sigma$ invertible and $\Sigma=\sigma\sigma^\T$. Write $b=\mu-r\mathbf 1$, where $\mathbf 1$ is the vector of ones, and $\theta=\sigma^{-1}b$ (for $d=1$ this is the $\rho$ of Chen, Yu, and Zhao~\cite{chen2026}). For a vector $v$ put $|v|_\Sigma^2=v^\T\Sigma v$. The tangency portfolio, the stock portfolio with the highest Sharpe ratio, holds dollar amounts proportional to $\Sigma^{-1}b$, and its Sharpe ratio is $|\theta|$. The cumulative excess return $R_t=\int_0^t(dS^i_u/S^i_u)_i-rt\mathbf 1$ equals $bt+\sigma W_t$.
+
+\begin{assumption}[Information]\label[assumption]{ass:info}
+The investor observes the price path continuously and does not affect it. She knows $\sigma$, up to the orthogonal factor that leaves $\Sigma$ unchanged, and does not know $b$.
+\end{assumption}
+
+With a continuous record the quadratic covariation of $\log S$ reveals $\Sigma$, so only the drift has to be learned. \Cref{sec:discussion} returns to discrete sampling. Time is divided into consecutive episodes $[(n-1)T,nT)$ of length $T$, $n=1,\dots,N$, so that regret (\cref{sec:criteria}) over $N$ episodes is a shortfall accumulated over $NT$ calendar years of one market history. As in Huang, Jia, and Zhou~\cite{huang2026a}, each episode restarts from the same initial wealth. Let $\mathcal G_t$ be the $\sigma$-field generated by $(S_u)_{u\le t}$, and let $\mathcal U$ be the $\sigma$-field generated by a random variable $U$ independent of $W$, used for randomization.
+
+\begin{definition}[Learning rule]\label[definition]{def:rule}
+A \emph{learning rule} chooses, at the start of episode $n$, a policy parameter ($\phi_n$ or $\pi_n$, \cref{sec:criteria}) measurable with respect to $\mathcal G_{(n-1)T}\vee\mathcal U$, and holds it fixed during the episode.
+\end{definition}
+
+\begin{lemma}[Sufficiency]\label[lemma]{lem:suff}
+For every $t>0$ and every learning rule, the law of $(S_u)_{u\le t}$ has density $\exp(b^\T\Sigma^{-1}R_t-\frac t2b^\T\Sigma^{-1}b)$ with respect to its law under $b=0$. The statistic $\hat b_t=R_t/t$ is sufficient, $\sigma^{-1}\hat b_t\sim N(\theta,I_d/t)$, and the Fisher information for $\theta$ carried by $\mathcal G_t\vee\mathcal U$ is $tI_d$.
+\end{lemma}
+
+\begin{proof}
+The price path is a function of $R$, a Brownian motion with drift $b$ and covariance $\Sigma$ that does not involve the investor's holdings. The density follows from Girsanov's theorem~\cite[Ch.~7]{liptser2001a}, sufficiency is the factorization through $R_t$, and $\sigma^{-1}R_t=\theta t+W_t$ gives the law and the Fisher information~\cite{kutoyants2004}. The randomization is independent of $(W,b)$ and adds no information.
+\end{proof}
+
+\subsection{Criteria and learning rules}\label{sec:criteria}
+
+\paragraph{Sharpe-ratio criterion.} Wealth $X_t$ is measured in discounted dollars, and the investor holds the discounted dollar amount $u_t\in\R^d$ in the stocks, so $dX_t=u_t^\T(b\,dt+\sigma\,dW_t)$. The precommitted solution (optimal from the viewpoint of time $0$) of Zhou and Li~\cite{zhou2000} to the continuous-time version of Markowitz's mean-variance problem~\cite{markowitz1952} is $u=-\phi^*(X-w)$ with $\phi^*=\Sigma^{-1}b$ and a constant $w>X_0$ set by the target for expected terminal wealth. Huang, Jia, and Zhou~\cite{huang2026a} learn $\phi$ (their $\phi_1$) and score the \emph{feedback policy} $u=-\phi(X-w)$ by the Sharpe ratio of terminal wealth,
+\[
+\SR(\phi)=\frac{\E[X_T]-X_0}{\sqrt{\mathrm{Var}(X_T)}},\qquad u_t=-\phi(X_t-w),\quad X_0<w .
+\]
+
+Set $\SR(0)=0$ for constant wealth. At $b=0$ every feedback policy has zero Sharpe ratio, so in the Sharpe-ratio analysis we assume $\theta\ne0$. \Cref{lem:srform} gives $\SR(\phi)$ in closed form. Write $y=\sigma^\T\phi$ and $F(y;\theta)=\SR(\phi)$. With $s=|\theta|^2T$, the oracle value, which is the Sharpe ratio of an investor who knows $b$, is $\SR^*=\sqrt{e^s-1}$~\cite{zhou2000}, \cite[eq.~(35)]{yao2017}, attained only at $\phi^*$ (\cref{lem:max}). The Sharpe-ratio regret of a learning rule with parameters $\phi_n$ is $\Reg^{\SR}_N=\sum_{n=1}^N\ell_n$ with $\ell_n=\SR^*-\SR(\phi_n)$, as in~\cite{huang2026a}. The constants that govern this regret are
+\begin{equation}\label{eq:kappa}
+\kappa(s,d)=\bigl(d-\chi(s)\bigr)\frac{\mathrm d\SR^*}{\mathrm ds}=\frac{e^{s}(d-\chi(s))}{2\sqrt{e^{s}-1}},\qquad \chi(s)=\frac{s}{e^s-1},
+\end{equation}
+and $\kappa_\perp=\frac{\mathrm d\SR^*}{\mathrm ds}=\frac12\SR^*Q$, where $Q=e^s/(e^s-1)=(1-e^{-s})^{-1}$. By~\cref{lem:hess} in \cref{sec:geometry}, $2T\kappa$ is the trace of $-\nabla_y^2F$ at the maximum and $2T\kappa_\perp$ its eigenvalue in each direction orthogonal to $\theta$. We write $\kappa(\theta)$ for $\kappa(|\theta|^2T,d)$ when the dependence on $\theta$ matters.
+
+\paragraph{CRRA criterion.} Let $\gamma>0$ be the coefficient of constant relative risk aversion (CRRA) and $\mathfrak u_\gamma(X)=X^{1-\gamma}/(1-\gamma)$, with $\mathfrak u_1=\log$. The certainty equivalent of a random wealth $X$ is $\mathfrak u_\gamma^{-1}(\E\,\mathfrak u_\gamma(X))$.
+
+\begin{lemma}[One episode]\label[lemma]{lem:ce}
+Holding the constant fraction $\pi\in\R^d$ of wealth in the stocks over an interval of length $T$, from wealth $X_0$, gives certainty equivalent $X_0e^{Tg(\pi)}$ with $g(\pi)=r+\pi^\T b-\frac\gamma2|\pi|_\Sigma^2$, maximized at $\pi^*=\Sigma^{-1}b/\gamma$, and $g(\pi^*)-g(\pi)=\frac\gamma2|\pi-\pi^*|_\Sigma^2$.
+\end{lemma}
+
+\begin{proof}
+Here $X_T=X_0\exp\{(r+\pi^\T b-\frac12|\pi|^2_\Sigma)T+\pi^\T\sigma W_T\}$ with $\pi^\T\sigma W_T\sim N(0,|\pi|_\Sigma^2T)$. Take expectations of $X_T^{1-\gamma}$, or of $\log X_T$ for $\gamma=1$, and complete the square~\cite{merton1969,merton1971}.
+\end{proof}
+
+Since each episode starts afresh, the \emph{certainty-equivalent regret} of the weights $\pi_n$ is
+\[
+\Reg_N=\sum_{n=1}^NT\bigl(g(\pi^*)-g(\pi_n)\bigr)=\frac{\gamma T}{2}\sum_{n=1}^N|\pi_n-\pi^*|_\Sigma^2 .
+\]
+Each term is the log-ratio of the oracle's and the learner's conditional certainty equivalents in episode $n$.
+
+\paragraph{Learning rules.} The \emph{plug-in rule} sets $\phi_1=0$ and $\phi_n=\Sigma^{-1}\hat b_{(n-1)T}$ for $n\ge2$. Under CRRA utility it holds $\pi_1=0$ and $\pi_n=\Sigma^{-1}\hat b_{(n-1)T}/\gamma$. The \emph{shrinkage rule} with precision $\tau>0$ holds cash in the first episode and sets $\pi_n=\frac{t}{\tau+t}\Sigma^{-1}\hat b_t/\gamma$ for $t=(n-1)T>0$. It shrinks toward cash with a prior worth $\tau$ years of data and is the posterior mean under the prior $N(0,\Sigma/\tau)$ for $b$. We write $\Reg^{\SR,\mathrm{plug}}_N$ for the Sharpe-ratio regret of the plug-in rule.
+
+\begin{definition}[Wealth-only rule]\label[definition]{def:wealthrule}
+A \emph{wealth-only learning rule} chooses, at the start of episode $k$, a feedback parameter $\phi_k$ (Sharpe-ratio criterion, policy $u=-\phi_k(X-w)$) or a constant fraction $\pi_k$ (CRRA criterion), measurable with respect to the wealth paths of episodes $1,\dots,k-1$ and $\mathcal U$, and holds it fixed during episode $k$.
+\end{definition}
+
+The class excludes changes of policy within an episode and executed randomization (holding portfolios drawn at random, \cref{sec:crra}). Wang and Zhou~\cite{wang2020b}, whose setting motivates the wealth-only class, treat one risky asset and execute Gaussian policies. With $d=1$ the gap between the rates of \cref{thm:wealth,thm:wealth-crra} and the rates with observed prices disappears.
+
+\paragraph{Priors.} For the local lower bounds we use independent coordinates with density $q_h(u)=h^{-1}\cos^2(\pi u/(2h))$ on $[-h,h]$. Each coordinate has Fisher information $\Jz/h^2$, where $\Jz=\pi^2$.
+
+\subsection{Main results}\label{sec:main}
+
+Proofs are in \cref{sec:geometry,sec:proofs-sr,sec:crra,sec:wealth}, and the extensions to factors and predictors are in \cref{sec:factor}.
+
+\paragraph{Sharpe-ratio regret.} The first result identifies the burn-in.
+
+\begin{theorem}[Non-asymptotic bounds]\label{thm:nonasym}
+Fix $\theta\neq0$, let $s=|\theta|^2T$, $\mathbb S_\theta=\{\theta'\in\R^d:|\theta'|=|\theta|\}$, and $C_n=\cos\angle(\sqrt{t}\,\theta+Z,\theta)$ with $Z\sim N(0,I_d)$ and $t=(n-1)T$.
+\begin{enumerate}
+\item[(a)] For every learning rule and $n\ge1$,
+\[
+\sup_{\theta'\in\mathbb S_\theta}\E_{\theta'}\ell_n\ \ge\ \underline\ell_n:=\E\Bigl[\SR^*-\sqrt{e^{s(C_n)_+^2}-1}\Bigr]\ \ge\ \kappa_\perp\frac{d-1}{n+d+(d+2)/s}.
+\]
+Consequently $\sup_{\mathbb S_\theta}\E\Reg^{\SR}_N\ge(d-1)\kappa_\perp\log\bigl(1+\frac{N}{1+d+(d+2)/s}\bigr)$.
+\item[(b)] The plug-in rule has, for $n\ge2$, $\E\ell_n\le\SR^*\min\{1,M/(n-1)\}$ with $M=4(e-1)Q(d+2s)$, and therefore $\E\Reg^{\SR}_N\le\SR^*\min\{N,\,2+M(1+\log^+\frac{N-1}{M})\}$.
+\end{enumerate}
+In particular, for $d\ge2$ and $0<s\le d$ the minimax regret over $\mathbb S_\theta$ and the plug-in regret both lie between $\frac1{20}\SR^*Qd\log(1+\frac{N}{Qd})$ and $52\,\SR^*Qd\log(1+\frac{N}{Qd})$.
+\end{theorem}
+
+In each of the first $Qd$ episodes the worst-case expected loss of any rule is at least $\SR^*/16$ for $d\ge2$. Thereafter the plug-in upper bound decays like $\SR^*M/n$, with an explicit constant $M$. For small $s$, $Qd\sim d/s$.
+
+\paragraph{The leading constant.} On a compact set of market prices of risk away from zero, the plug-in regret has an explicit leading constant, and no rule does better locally.
+
+\begin{theorem}[Plug-in Sharpe-ratio regret]\label{thm:sr-upper}
+Let $\Theta\subset\R^d\setminus\{0\}$ be compact. For the plug-in rule there is $C<\infty$, depending on $d$, $T$, $\min_\Theta|\theta|$ and $\max_\Theta|\theta|$, such that for every $\theta\in\Theta$ and $n\ge2$
+\[
+\Bigl|\E_\theta\ell_n-\frac{\kappa(s,d)}{n-1}\Bigr|\le\frac{C}{(n-1)^2}.
+\]
+Consequently $\E_\theta\Reg^{\SR}_N=\kappa(s,d)\log N+O(1)$ uniformly on $\Theta$. For $d\ge2$ the constant $C$ necessarily grows without bound as $\min_\Theta|\theta|\to0$.
+\end{theorem}
+
+The matching lower bound is local, in the sense of H\'{a}jek~\cite{hajek1972} (see also van der Vaart~\cite[Ch.~8]{vandervaart1998}). For $\theta_0\ne0$ and $\epsilon>0$ let $V_\epsilon(\theta_0)=\{b:|\sigma^{-1}b-\theta_0|\le\epsilon\}$ and $a_\epsilon=\Jz d/(\epsilon^2T)$.
+
+\begin{theorem}[Local asymptotic minimax]\label{thm:sr-lower}
+Let $\theta_0\ne0$ and $s_0=|\theta_0|^2T$. For every $\eta\in(0,1)$ there is $\epsilon_0>0$ such that, for all $\epsilon\in(0,\epsilon_0]$, $N\ge2$ and every learning rule,
+\[
+\sup_{b\in V_\epsilon(\theta_0)}\E_b\Reg^{\SR}_N\ \ge\ (1-\eta)\,\kappa(s_0,d)\,\log\frac{N+a_\epsilon}{1+a_\epsilon}.
+\]
+Consequently
+\begin{align*}
+\lim_{\epsilon\downarrow0}\,\liminf_{N\to\infty}\,\inf_{\text{rules}}\,\sup_{V_\epsilon(\theta_0)}\frac{\E_b\Reg^{\SR}_N}{\log N}&=\kappa(s_0,d),\\
+\lim_{\epsilon\downarrow0}\,\limsup_{N\to\infty}\,\sup_{V_\epsilon(\theta_0)}\frac{\E_b\Reg^{\SR,\mathrm{plug}}_N}{\log N}&=\kappa(s_0,d).
+\end{align*}
+\end{theorem}
+
+\begin{corollary}[Minimax rate]\label[corollary]{cor:minimax}
+If $\Theta\subset\R^d\setminus\{0\}$ is compact and equal to the closure of its interior and $\sigma\Theta=\{b:\sigma^{-1}b\in\Theta\}$, then $\inf_{\text{rules}}\sup_{\sigma\Theta}\E_b\Reg^{\SR}_N=(\max_\Theta\kappa+o(1))\log N$, attained by the plug-in rule.
+\end{corollary}
+
+Thus $\kappa\log N$ is the asymptotic benchmark for comparing a learning algorithm with the plug-in rule.
+
+\paragraph{CRRA utility.} For the certainty-equivalent regret the minimax value is explicit up to an additive term that is bounded independently of $N$ and of order $d^{1/3}/\gamma$ in $d$. Let $j_{\nu,1}$ denote the first positive zero of the Bessel function $J_\nu$ of the first kind (unrelated to the constant $\Jz=\pi^2$).
+
+\begin{theorem}[CRRA regret]\label{thm:crra}
+\leavevmode
+\begin{enumerate}
+\item[(a)] For every $b$, the plug-in rule has $\E_b\Reg_N=\frac{T|\theta|^2}{2\gamma}+\frac{d}{2\gamma}H_{N-1}$, where $H_k=\sum_{j\le k}1/j$ is the $k$th harmonic number.
+\item[(b)] If $b\sim N(b_0,\Sigma/\tau)$ independently of $(W,U)$, every learning rule has $\E\Reg_N\ge\frac{d}{2\gamma}\sum_{n=1}^N\frac{T}{\tau+(n-1)T}$, with equality for the posterior mean.
+\item[(c)] For $B>0$ let $K_B=\{b:|\theta|\le B\}$, $s_B=B^2T$ and $c_d=4j_{d/2-1,1}^2/d^2$. Every learning rule has
+$\sup_{K_B}\E_b\Reg_N\ge\frac{d}{2\gamma}\log\bigl(1+\frac{Ns_B}{c_d d}\bigr)$, and the shrinkage rule with $\tau=d/B^2$ has $\sup_{K_B}\E_b\Reg_N\le\frac{d}{2\gamma}\log\bigl(1+\frac{Ns_B}{d}\bigr)+\frac{s_B}{2\gamma}$.
+\end{enumerate}
+Hence, uniformly in $N$, $d$ and $B$,
+\[
+\inf_{\text{rules}}\sup_{K_B}\E_b\Reg_N=\frac{d}{2\gamma}\log\Bigl(1+\frac{NB^2T}{d}\Bigr)+\Delta,
+\]
+with $-3d^{1/3}/\gamma\le-\frac d\gamma\log^+(2j_{d/2-1,1}/d)\le\Delta\le B^2T/(2\gamma)$.
+\end{theorem}
+
+For $\gamma=1$ and $d=1$, part (b) is the episode-by-episode counterpart of the continuous-updating calculation of Browne and Whitt~\cite{browne1996}. Part (a) accumulates the one-period loss of Kan and Zhou~\cite{kan2007} over successive estimation windows. With $\gamma=1$, $B=0.5$, $T=1$ and $N=10^4$ the two bounds in (c) are $23.5$ and $27.8$ for $d=10$, and $151.9$ and $163.0$ for $d=100$. The plug-in rule attains the asymptotic coefficient, yet pays $d/(2\gamma)$ in its second episode even if the signal is weak. During the burn-in $N\lesssim d/s_B$, holding cash already limits regret to $Ns_B/(2\gamma)$. \Cref{sec:crra} quantifies the gain from shrinkage.
+
+\begin{corollary}[When learning beats cash]\label[corollary]{cor:cash}
+After $t>0$ years of data the plug-in Merton investor's conditional certainty-equivalent growth rate $g(\pi_n)$, in excess of cash, has expectation $\frac{1}{2\gamma}\bigl(|\theta|^2-\frac dt\bigr)$. For $\theta\ne0$ it is positive if and only if $t>d/|\theta|^2$, whatever $\gamma$ and $T$. For $\theta=0$ it is strictly negative at every finite $t>0$.
+\end{corollary}
+
+For $\gamma=1$ this is the expected log growth rate of wealth. For $\gamma\ne1$ it is the expected conditional growth rate, which is not the growth rate of the unconditional certainty equivalent. The corollary is the dynamic counterpart of the critical estimation window of DeMiguel, Garlappi, and Uppal~\cite{demiguel2009}. \Cref{fig:learning}(b) plots the expected growth rate for three, ten and thirty assets.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{figs/fig-learning.pdf}
+\caption{Annual rebalancing. (a) Expected plug-in Sharpe ratio as a share of the oracle Sharpe ratio, $|\theta|=0.5$, computed by quadrature. Horizontal lines mark $50\%$ and $90\%$. (b) Expected log growth above cash, $\tfrac12(|\theta|^2-d/t)$. Dots mark the breakeven dates.}\label{fig:learning}
+\end{figure}
+
+\paragraph{Wealth-only observation.} When prices are not observed, the logarithmic rate is lost for both criteria. The upper bounds use the explore-then-plug-in rule $\ETP(L,\delta)$ of~\cref{sec:wealth}. Its $i$th cycle plays $d$ coordinate experiments of size $\delta>0$ (one episode in each coordinate direction) and then $\lceil Li\rceil$ plug-in episodes, in the manner of the phased policy of Rusmevichientong and Tsitsiklis~\cite{rusmevichientong2010}.
+
+\begin{theorem}[Wealth-only Sharpe-ratio regret]\label{thm:wealth}
+\leavevmode
+\begin{enumerate}
+\item[(a)] Let $d\ge2$ and $\theta_0\ne0$. There are $c>0$, depending on $\theta_0$ and $T$ only, and $N_0$, depending also on $d$, such that for every wealth-only learning rule and $N\ge N_0$,
+\[
+\sup_{|\theta-\theta_0|\le\epsilon_N}\E_\theta\Reg_N^{\SR}\ \ge\ c\,(d-1)\sqrt N,\qquad \epsilon_N=O\bigl((d-1)^{1/2}N^{-1/4}\bigr).
+\]
+\item[(b)] Let $\theta\ne0$, $s=|\theta|^2T$ and $M$ as in~\cref{thm:nonasym}(b). For every $L,\delta>0$ and $N$,
+\[
+\E_\theta\Reg^{\SR}_N(\ETP(L,\delta))\le\SR^*\Bigl(1+\sqrt{2N/L}\Bigr)(2d+1+LM).
+\]
+With $L=(2d+1)/M$ and $s\le d$ this gives $\E_\theta\Reg^{\SR}_N\le2(2d+1)\SR^*+23\,e^{s/2}d\sqrt N$.
+\end{enumerate}
+\end{theorem}
+
+On any fixed closed ball about $\theta_0\ne0$ that excludes zero, parts (a) and (b) give minimax regret of order $d\sqrt N$ for $d\ge2$ and large $N$. Indeed, the ball eventually contains the local alternatives in (a), and taking $L=1$ in (b) gives a uniform upper bound since $s$ stays bounded away from zero and infinity. For CRRA utility both constants are explicit.
+
+\begin{theorem}[Wealth-only CRRA regret]\label{thm:wealth-crra}
+Let $B>0$, $s_B=B^2T$ and $\nu_N=1+\sqrt{2N/s_B}$.
+\begin{enumerate}
+\item[(a)] For every $\delta>0$ the rule $\ETP(s_B,\delta)$ satisfies, for all $|\theta|\le B$ and $N$,
+\[
+\E_\theta\Reg_N\le\frac{d}{2\gamma}\Bigl[\bigl((\sqrt{s_B}+\delta\sqrt T)^2+s_B\bigr)\nu_N+1+\log\nu_N\Bigr].
+\]
+\item[(b)] Let $d\ge2$, $\theta_0\ne0$, $s_0=|\theta_0|^2T$ and $N\ge32\Jz(d-1)^2/s_0$. Every wealth-only learning rule satisfies
+\[
+\sup_{|\theta-\theta_0|\le\epsilon_N}\E_\theta\Reg_N\ \ge\ \frac{(d-1)\sqrt{s_0N}}{16\sqrt{2\Jz}\,\gamma},\qquad \epsilon_N^2=\frac{(d-1)\sqrt{\Jz}\,|\theta_0|}{2\sqrt2\,\sqrt{TN}}\le\frac{|\theta_0|^2}{16}.
+\]
+\item[(c)] Hence, for $d\ge2$ and $N\ge128\Jz(d-1)^2/s_B$,
+\[
+\frac{(d-1)\sqrt{s_BN}}{32\sqrt{2\Jz}\,\gamma}\ \le\ \inf_{\text{rules}}\sup_{K_B}\E_b\Reg_N\ \le\ \frac{d\sqrt{2s_BN}+d\,s_B}{\gamma}+\frac{d}{2\gamma}(1+\log\nu_N).
+\]
+\end{enumerate}
+\end{theorem}
+
+In calendar time $\mathcal T=NT$ we have $Ns_B=B^2\mathcal T$ and $\sqrt{s_BN}=B\sqrt{\mathcal T}$, so \cref{thm:crra,thm:wealth-crra} read, for $d\ge2$ and $\mathcal T\ge128\Jz(d-1)^2/B^2$,
+\[
+\inf_{\text{rules}}\sup_{K_B}\E_b\Reg_N=
+\begin{cases}
+\dfrac{d}{2\gamma}\log\Bigl(1+\dfrac{B^2\mathcal T}{d}\Bigr)+O\Bigl(\dfrac{d^{1/3}+B^2T}{\gamma}\Bigr) & \text{prices observed},\\[2ex]
+\Theta\Bigl(\dfrac{dB\sqrt{\mathcal T}}{\gamma}\Bigr) & \text{wealth only},
+\end{cases}
+\]
+where the $O$ hides an absolute constant and the $\Theta$ hides factors that depend only on $B^2T$. The rate in calendar time is logarithmic with prices and proportional to $\sqrt{\mathcal T}$ with wealth alone. The wealth-only lower bound needs $\mathcal T\ge128\Jz(d-1)^2/B^2$, a number of years of order $d^2/B^2$, against a burn-in of about $d/|\theta|^2$ years with prices. \Cref{fig:regret} shows both regimes and the burn-in of \cref{thm:nonasym}.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{figs/fig-regret.pdf}
+\caption{Expected regret under annual rebalancing. (a) Plug-in rule with $d=10$, $|\theta|=0.5$, sphere lower bound $\sum_{n\le N}\underline\ell_n$ and benchmark $\kappa H_{N-1}$ (quadrature). The burn-in lasts $Qd\approx45$ years. (b) CRRA regret with $\gamma=1$, $d=5$, $|\theta|=0.5$ (closed forms). ETP uses wealth alone with exploration size tending to zero. Its upper bound is from \cref{thm:wealth-crra}(a).}\label{fig:regret}
+\end{figure}
+
+As the exploration size tends to zero, the cost of an experiment tends to the cost of holding cash. In \cref{fig:regret}(b), for the first $37$ years the wealth-only rule has lower expected regret than the price-based plug-in rule. From $N=38$ on its expected regret is higher. Indeed, thereafter the expected loss of an experiment in this limit is $s/2>d/(2(n-1))$, and exploitation in cycle $i$ costs $d/(2i)\ge d/(2(n-1))$. The comparison concerns these two rules. An investor with access to prices can always implement the wealth-only rule.
+
+\section{The Sharpe ratio of a feedback policy}\label{sec:geometry}
+
+We first derive the formula of Huang, Jia, and Zhou~\cite[Appendix~G.4, (80)]{huang2026a} in our notation. Its cosine representation gives the non-asymptotic bounds, and its curvature at the maximum determines the leading constant.
+
+\begin{lemma}[Closed form]\label[lemma]{lem:srform}
+Let $X_0<w$. For $\phi\ne0$,
+\[
+\SR(\phi)=\frac{e^{aT}-1}{\sqrt{e^{qT}-1}},\qquad a=\phi^\T b,\quad q=|\phi|_\Sigma^2,
+\]
+which does not depend on $X_0$ or $w$.
+\end{lemma}
+
+\begin{proof}
+Put $Y_t=X_t-w$, so $Y_0<0$ and $dY_t=-Y_t\,\phi^\T(b\,dt+\sigma\,dW_t)$. Then $Y_T=Y_0\exp\{-(a+\frac q2)T-\phi^\T\sigma W_T\}$, $\E Y_T=Y_0e^{-aT}$ and $\mathrm{Var}(Y_T)=Y_0^2e^{-2aT}(e^{qT}-1)$, so $\E X_T-X_0=|Y_0|(1-e^{-aT})$. Divide by $|Y_0|e^{-aT}\sqrt{e^{qT}-1}$.
+\end{proof}
+
+The expected gain and its standard deviation both scale with $w-X_0$. Changing the target or initial wealth therefore leaves the Sharpe-ratio loss from estimating $\phi$ unchanged. Chen, Yu, and Zhao~\cite[Lemma~2]{chen2026} give the one-asset formula and its curvature for their limiting policy.
+
+With $y=\sigma^\T\phi$, we have $a=y^\T\theta$ and $q=|y|^2$. The kernel $\mathsf K(u,v)=e^{T\langle u,v\rangle}-1$ thus gives both the numerator and the squared denominator.
+
+\begin{lemma}[Kernel form]\label[lemma]{lem:kernel}
+\begin{samepage}
+Let $\Phi(u)=\bigl(T^{k/2}u^{\otimes k}/\sqrt{k!}\bigr)_{k\ge1}$. For $y\ne0$,
+\[
+\frac{F(y;\theta)}{\SR^*}
+=\frac{\langle\Phi(y),\Phi(\theta)\rangle}{|\Phi(y)|\,|\Phi(\theta)|}
+=\cos\angle\bigl(\Phi(y),\Phi(\theta)\bigr),
+\]
+where the angle is measured in feature space and $|\Phi(\theta)|=\SR^*$.
+\end{samepage}
+
+Now fix a unit direction $a$ and optimize leverage. With $c=\langle a,\theta\rangle/|\theta|$ the Euclidean cosine,
+\[
+\sup_{\lambda>0}F(\lambda a;\theta)=\sqrt{e^{sc_+^2}-1},
+\qquad \lambda^*=c|\theta|\quad\text{if }c>0.
+\]
+\end{lemma}
+
+\begin{proof}
+Since $\langle u^{\otimes k},v^{\otimes k}\rangle=\langle u,v\rangle^k$, the exponential series gives $\langle\Phi(u),\Phi(v)\rangle=\mathsf K(u,v)$. By Lemma~\ref{lem:srform}, $F(y;\theta)=\mathsf K(y,\theta)/\sqrt{\mathsf K(y,y)}$. Dividing by $\SR^*=\sqrt{\mathsf K(\theta,\theta)}$ gives the cosine.
+
+Put $\alpha=\lambda\sqrt T$ and $\beta=c|\theta|\sqrt T$. Then $F(\lambda a;\theta)=(e^{\alpha\beta}-1)/\sqrt{e^{\alpha^2}-1}$. If $c\le0$, $F\le0$ and $F\to0$ as $\lambda\to\infty$. If $c>0$, Cauchy--Schwarz for the sequences $\alpha^k/\sqrt{k!}$ and $\beta^k/\sqrt{k!}$ gives $F\le\sqrt{e^{\beta^2}-1}$. Equality holds precisely for proportional sequences. Their first two terms then give $\alpha/\beta=\alpha^2/\beta^2$, hence $\alpha=\beta$ by positivity.
+\end{proof}
+
+The effective squared Sharpe ratio along $a$ is $sc_+^2$. For $c\le0$ cash is optimal if allowed.
+
+\begin{lemma}[Unique maximum]\label[lemma]{lem:max}
+Let $\theta\ne0$.
+\begin{enumerate}
+\item[(a)] $F(y;\theta)\le\SR^*$ for all $y$, with equality if and only if $y=\theta$, that is, $\phi=\phi^*$.
+\item[(b)] $|F(y;\theta)|\le\SR^*$ for all $y$, and $|F(y;\theta)|\le\sqrt s$ when $y^\T\theta<0$.
+\item[(c)] For every compact $\Theta\subset\R^d\setminus\{0\}$ and $\delta>0$, $\inf\{\SR^*(\theta)-F(y;\theta):\theta\in\Theta,\ |y-\theta|\ge\delta\}>0$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+(a) The value $\SR^*$ is the maximal Sharpe ratio on the efficient frontier~\cite{zhou2000,yao2017}, so only uniqueness needs proof. By Lemma~\ref{lem:kernel}, attaining $\SR^*$ requires $c=1$ and $\lambda=|\theta|$, hence $y=\theta$.
+(b) The first bound is $|\cos|\le1$ in Lemma~\ref{lem:kernel} for $y\ne0$, and $F(0;\theta)=0$. If $y^\T\theta<0$, then $|e^{y^\T\theta T}-1|\le|y||\theta|T$ and $e^{|y|^2T}-1\ge|y|^2T$, so $|F|\le\sqrt s$.
+(c) For $y\ne0$, $F(y;\theta)\le(e^{|y||\theta|T}-1)/\sqrt{e^{|y|^2T}-1}$. This upper bound tends to $\sqrt s$ as $|y|\to0$ and to zero as $|y|\to\infty$, uniformly on $\Theta$. Since $\min_\Theta(\SR^*-\sqrt s)>0$, it suffices to consider a compact annulus in $y$. There, subject to $|y-\theta|\ge\delta$, the gap is continuous and strictly positive by (a).
+\end{proof}
+
+\begin{lemma}[Curvature]\label[lemma]{lem:hess}
+At $y=\theta$, $\nabla_yF=0$ and
+\[
+-\nabla^2_yF=\SR^*TQ\Bigl(I_d-\chi(s)\frac{\theta\theta^\T}{|\theta|^2}\Bigr).
+\]
+Its eigenvalues are $\SR^*TQ$ on $\theta^\perp$, with multiplicity $d-1$, and $\SR^*TQ(1-\chi(s))>0$ along $\theta$. Thus $-\tr\nabla_y^2F(\theta;\theta)/(2T)=\kappa(s,d)$ as in \eqref{eq:kappa}.
+\end{lemma}
+
+\begin{proof}
+Let $\mathsf Q(v)=e^v/(e^v-1)$, so $Q=\mathsf Q(s)$ and $\mathsf Q'(v)=-e^v/(e^v-1)^2$. Near $y=\theta$, $\nabla\log F=T(\mathsf Q(aT)\theta-\mathsf Q(qT)y)$, which vanishes at $y=\theta$. Differentiating there gives $\nabla^2\log F=-T^2\mathsf Q'(s)\theta\theta^\T-TQI_d$ and $\nabla^2F=\SR^*\nabla^2\log F$. Now $-T^2\mathsf Q'(s)|\theta|^2=TQ\chi(s)$. The projector $\theta\theta^\T/|\theta|^2$ vanishes on $\theta^\perp$ and acts as the identity along $\theta$, giving the stated eigenvalues. The trace formula follows from $\frac12\SR^*Q=\mathrm d\SR^*/\mathrm ds$.
+\end{proof}
+
+\begin{corollary}[Direction and leverage]\label[corollary]{cor:split}
+Put $\kappa_\parallel=(1-\chi(s))\kappa_\perp$ with $\kappa_\perp$ as in \cref{sec:criteria}. Then
+\[
+\kappa=\underbrace{(d-1)\kappa_\perp}_{\textnormal{composition}}
+      +\underbrace{\kappa_\parallel}_{\textnormal{leverage}},
+\qquad 0<\kappa_\parallel<\kappa_\perp .
+\]
+As $s\to0$,
+\[
+\kappa=\frac{d-1}{2\sqrt{s}}
++\left(\frac{3(d-1)}{8}+\frac{1}{4}\right)\sqrt{s}
++O(s^{3/2}).
+\]
+Thus $\kappa/\SR^*=(d-1)/(2s)+O(1)$ for $d\ge2$. With one asset only leverage enters the asymptotic coefficient and $\kappa=\kappa_\parallel\sim\sqrt s/4$.
+\end{corollary}
+
+\begin{proof}
+Divide the eigenvalues in Lemma~\ref{lem:hess} by $2T$. The $d-1$ transverse terms measure the cost of composition errors and the parallel term the cost of leverage errors. Use $e^s(e^s-1)^{-1/2}=s^{-1/2}(1+\frac34s+O(s^2))$ and $d-\chi(s)=d-1+\frac s2+O(s^2)$.
+\end{proof}
+
+After $t$ years of data, the composition loss is equivalent to a fall of $(d-1)/t$ in $|\theta|^2$ to first order. Compounding adds the leverage cost, which vanishes with $s$ even though the CRRA coefficient stays fixed (\cref{thm:crra}). For $d\ge2$, $\kappa/\SR^*$ diverges as $s\to0$, yet regret at fixed $N$ is at most $2N\SR^*\to0$.
+
+\paragraph{A general formula.} Let $v(y,\theta)$ measure the performance of decision $y$ at parameter $\theta$ on open sets $\mathcal Y\subset\R^m$ and $\Theta\subset\R^d$. Write $y^*(\theta)$ for the unique maximizer, $V^*(\theta)=v(y^*(\theta),\theta)$ for the optimal value and $\Lambda(z,\theta)=V^*(\theta)-v(y^*(z),\theta)$ for the loss from acting on an estimate $z$. The Jacobian $Dy^*$ translates estimation errors into decision errors. The negative Hessian $G$ measures their local cost.
+
+\begin{proposition}[First-order loss of the plug-in action]\label[proposition]{prop:laplace}
+Let $v$ be $C^4$, $y^*$ continuous on $\Theta$ and $G(\theta)=-\partial^2_{yy}v(y^*(\theta),\theta)\succ0$. Suppose $\Lambda$ has a measurable extension to $\R^d\times\Theta$ with the following properties on each compact $K\subset\Theta$. For some $C_K,p_K>0$, $|\Lambda(z,\theta)|\le C_K(1+|z-\theta|^{p_K})$ for all $\theta\in K$ and $z\in\R^d$. The fourth derivatives in $z$ are uniformly bounded for $\theta\in K$ and $|z-\theta|\le\delta_K$ for some $\delta_K>0$. Then the Hessian of the loss with respect to the estimate at $z=\theta$ satisfies
+\[
+H(\theta):=\partial^2_{zz}\Lambda(\theta,\theta)
+=(Dy^*)^\T G\,Dy^*
+=\nabla^2V^*(\theta)-\partial^2_{\theta\theta}v(y^*(\theta),\theta).
+\]
+Thus $H\succeq0$. For $\hat\theta_t\sim N(\theta,I_d/t)$, uniformly on $K$,
+\[
+\E\Lambda(\hat\theta_t,\theta)=\frac{\tr H(\theta)}{2t}+O_K(t^{-2}).
+\]
+If $v$ is affine in $\theta$ for fixed $y$, then $\tr H=\Delta V^*$, where $\Delta$ is the Laplacian.
+\end{proposition}
+
+\begin{proof}
+Since $\partial^2_{yy}v=-G$ is invertible at the optimum, the implicit function theorem gives a locally unique $C^3$ branch of stationary points. Continuity of $y^*$ places the maximizer on this branch. Differentiating $\partial_yv(y^*(\theta),\theta)=0$ gives $-G\,Dy^*+\partial^2_{y\theta}v=0$, hence $Dy^*=G^{-1}\partial^2_{y\theta}v$.
+
+At $z=\theta$ the loss vanishes and $\partial_yv=0$ eliminates the linear term. The chain rule gives $\partial^2_{zz}\Lambda=(Dy^*)^\T G\,Dy^*$ there. Differentiating the envelope identity $\nabla V^*=\partial_\theta v(y^*(\theta),\theta)$~\cite{milgrom2002} gives $\nabla^2 V^*=\partial^2_{\theta\theta}v+\partial^2_{\theta y}v\,Dy^*$, proving the second equality.
+
+Write $\hat\theta_t=\theta+Z/\sqrt t$ with $Z\sim N(0,I_d)$. On $|Z|\le\delta_K\sqrt t$, Taylor expansion through degree three gives the quadratic term $Z^\T HZ/(2t)$, a cubic term of mean zero by symmetry and a remainder $O_K(|Z|^4/t^2)$. Outside this ball the loss and the quadratic term contribute $O_K(e^{-\delta_K^2t/4})$ in expectation, since $H$ is bounded on $K$ and $\E[(1+|Z|^{p_K}+|Z|^2)e^{|Z|^2/4}]<\infty$. Now use $\E[Z^\T HZ]=\tr H$ and $\E|Z|^4=d(d+2)$.
+\end{proof}
+
+\emph{(i) Feedback Sharpe ratio.} Take $v=F$ on $\mathcal Y=\Theta=\R^d\setminus\{0\}$. Lemma~\ref{lem:max} bounds the loss by $2\SR^*$ even at $z=0$ (cash). Since $y^*(\theta)=\theta$, $Dy^*=I_d$ and $H=G$. Lemma~\ref{lem:hess} gives $\tr H/(2T)=\kappa$. With $t=(n-1)T$ years of data, this yields the expansion of \cref{thm:sr-upper} proved in \cref{sec:proofs-sr}.
+
+To see the leverage correction, write $V^*(\theta)=f(s)=\sqrt{e^s-1}$. Then $\Delta V^*/(2T)=df'+2sf''=(d+s-\chi(s))f'$. For a fixed policy, $\partial^2_{\theta\theta}F=T^2e^{T\langle y,\theta\rangle}yy^\T/\sqrt{e^{T|y|^2}-1}$. At $y=\theta$ this matrix has trace $2Tsf'$ and vanishes on $\theta^\perp$. Subtracting its contribution leaves $\kappa_\parallel=(1-\chi(s))f'$ along $\theta$ and $\kappa_\perp=f'$ in each orthogonal direction.
+
+\emph{(ii) Merton portfolio.} With $y=\sigma^\T\pi$, the CRRA criterion $v=T(\langle y,\theta\rangle-\frac\gamma2|y|^2)$ is affine in $\theta$. Here $y^*=\theta/\gamma$, $V^*=T|\theta|^2/(2\gamma)$ and $\Lambda(z,\theta)=T|z-\theta|^2/(2\gamma)$. Thus $\tr H/(2T)=\Delta V^*/(2T)=d/(2\gamma)$ and the expected loss is exactly $Td/(2\gamma t)$, as in \cref{thm:crra}(a).
+
+\emph{(iii) Static Sharpe ratio.} On the unit sphere $v(y,\theta)=\langle y,\theta\rangle$ has maximizer $u=\theta/|\theta|$ and value $V^*(\theta)=|\theta|$ for $\theta\ne0$. Since the sphere is not open, differentiate $\Lambda(z,\theta)=|\theta|-\langle z,\theta\rangle/|z|$ directly. Its Hessian at $z=\theta$ is $(I_d-uu^\T)/|\theta|=\nabla^2 V^*(\theta)$. The loss is bounded by $2|\theta|$ and smooth near $\theta$, so the same Taylor argument gives expected loss $(d-1)/(2|\theta|t)+O(t^{-2})$, recovering the estimation term of Paulsen and S\"{o}hl~\cite{paulsen2020}.
+
+In (i) and (ii), \cref{thm:sr-lower,thm:crra} match the constants in \cref{prop:laplace}.
+
+\begin{remark}[The learning curve]\label[remark]{rem:curve}
+The mean cosine of the plug-in direction is the mean resultant length of a projected normal vector, obtained by normalizing a Gaussian vector to unit length~\cite{presnell2008}. With $C_n$ as in \cref{thm:nonasym},
+\[
+\E C_n=\rho_d\bigl(\sqrt{s(n-1)}\bigr),\qquad \rho_d(x)=\frac{\Gamma(\frac{d+1}2)\,x}{\sqrt2\,\Gamma(\frac d2+1)}\,{}_1F_1\Bigl(\tfrac12;\tfrac d2+1;-\tfrac{x^2}2\Bigr),
+\]
+where $\Gamma$ is the gamma function and $ {}_1F_1$ is Kummer's confluent hypergeometric function. Kan, Wang, and Zheng~\cite[Lemma~1]{kan2024} give the corresponding formula for an estimated covariance matrix.
+
+After $n-1=d/s$ episodes, write $y_n=|\theta|(u+Z/\sqrt d)$ with $u=\theta/|\theta|$ and $Z\sim N(0,I_d)$. As $s\to0$ with $d,u$ fixed, Lemma~\ref{lem:srform} gives $F(y_n;\theta)/\SR^*\to\cos\angle(u+Z/\sqrt d,u)$ almost surely. By Lemma~\ref{lem:max} and bounded convergence its mean tends to $\rho_d(\sqrt d)$.
+
+Numerically $\rho_d(\sqrt d)\in[0.707,0.715]$ for $2\le d\le100$. Thus for weak signals the plug-in investor captures about $71\%$ of the oracle Sharpe ratio in these dimensions. At $s=0.25$ leverage errors matter and the share is about two thirds by quadrature for $d=2,5,10,30,100$. The lower bound in \cref{thm:nonasym}(a) charges only for direction errors.
+\end{remark}
+
+\section{Proofs of the Sharpe-ratio bounds}\label{sec:proofs-sr}
+
+We first bound the loss of learning a direction on a sphere. We then allow both direction and leverage to vary near a fixed drift. In either case, the worst-case regret dominates the average under any prior supported on the parameter set. For the local bounds we use the following inequality.
+
+\begin{lemma}[Van Trees inequality]\label[lemma]{lem:vt}
+Let $p$ be a probability density on a compact set $K\subset\R^k$, positive on the interior and zero on the boundary, with $\sqrt p$ continuously differentiable and prior Fisher information matrix $\mathcal J(p)=\int\nabla p\nabla p^\T/p$. Given $\vartheta\in K$, let the data have a law with Fisher information matrix $\mathcal I(\vartheta)$ satisfying the regularity conditions of~\cite{gill1995}. Then for every estimator $\hat\psi$, possibly randomized, every $C^1$ function $\psi$ on $K$ and every $\mathsf w\in\R^k$ for which the denominator below is positive,
+\[
+\E\bigl(\hat\psi-\psi(\vartheta)\bigr)^2\ \ge\ \frac{\bigl(\int\langle\mathsf w,\nabla\psi\rangle p\bigr)^2}{\mathsf w^\T\bigl(\int\mathcal I\,p+\mathcal J(p)\bigr)\mathsf w},
+\]
+where $\E$ integrates over $\vartheta\sim p$ and the data. If the data are collected sequentially and each action is a function of the past data and of independent randomization, $\mathcal I(\vartheta)$ is the expected sum of the conditional Fisher informations of the successive observations.
+\end{lemma}
+
+This is the van Trees inequality~\cite[p.~72]{vantrees1968} in the multivariate form of Gill and Levit~\cite[Thm.~1]{gill1995}, with a constant weight $\mathsf w$. For a fixed history the policy has no parameter dependence. The successive conditional scores have mean zero given the past, so their cross terms vanish. Keskin and Zeevi~\cite[Lemma~1]{keskin2014} use it in this form. The product prior $\prod_iq_h(\vartheta_i)$ on a cube of half-width $h$ has $\mathcal J=(\Jz/h^2)I_k$.
+
+\begin{proof}[Proof of \cref{thm:nonasym}]
+(a) \emph{The best direction given the data.} Put the uniform prior on $\mathbb S_\theta$ and write the unknown vector as $|\theta|\omega$. Even if the investor could optimize leverage after learning $\omega$, \cref{lem:kernel} would give
+\[
+ \ell_n\ge\mathsf h(\langle a_n,\omega\rangle),\qquad
+ \mathsf h(c)=\SR^*-\sqrt{e^{sc_+^2}-1}.
+\]
+Here $a_n=y_n/|y_n|$ for $y_n\ne0$. At cash the loss is $\SR^*$, so we may assign any unit direction. The function $\mathsf h$ is nonincreasing.
+
+For $t=(n-1)T>0$ the statistic $v=\sqrt t\,\sigma^{-1}\hat b_t$ is sufficient by \cref{lem:suff}. At $t=0$ take an independent $v=Z\sim N(0,I_d)$. In both cases $a_n$ and $\omega$ are conditionally independent given $v$. The posterior density $p(\omega)$ is proportional to $\exp(|\theta|\sqrt t\,\langle\omega,v\rangle)$ and increases weakly with $\langle\omega,\hat v\rangle$, where $\hat v=v/|v|$.
+
+For any unit $a\ne\hat v$, reflect the sphere by the orthogonal map $\mathsf H$ exchanging $a$ and $\hat v$. On $S_+=\{\omega:\langle\hat v,\omega\rangle>\langle a,\omega\rangle\}$ we have $p(\omega)\ge p(\mathsf H\omega)$. Pairing each point with its reflection gives
+\begin{align*}
+ &\E[\mathsf h(\langle a,\omega\rangle)-\mathsf h(\langle\hat v,\omega\rangle)\mid v]\\
+ &\quad=\int_{S_+}\!\bigl[\mathsf h(\langle a,\omega\rangle)-\mathsf h(\langle\hat v,\omega\rangle)\bigr]
+ \bigl[p(\omega)-p(\mathsf H\omega)\bigr]\,d\omega\ge0 .
+\end{align*}
+Thus $\hat v$ minimizes posterior directional loss. By rotation invariance its risk is $\E\mathsf h(C_n)=\underline\ell_n$.
+
+\emph{An explicit lower bound.} For $d=1$ the last bound in (a) is zero. For $d\ge2$, put $f(u)=\sqrt{e^u-1}$ and $w=s(1-c_+^2)$. Rationalizing the difference gives
+\[
+ \mathsf h(c)=\frac{e^s-e^{sc_+^2}}{f(s)+f(sc_+^2)}
+ \ge\kappa_\perp(1-e^{-w})\ge\kappa_\perp\frac{w}{1+w}.
+\]
+Rotate coordinates so that $\theta$ points along $e_1$. With $\zeta^2=\sum_{j=2}^d Z_j^2$ and $\lambda=|\theta|\sqrt t$, we have $1-C_n^2=\zeta^2/((\lambda+Z_1)^2+\zeta^2)$. For $c=C_n$ it follows from $w\ge s(1-c^2)$ that $w/(1+w)\ge P/D$, where $P=s\zeta^2$ and $D=(\lambda+Z_1)^2+(1+s)\zeta^2$. Cauchy--Schwarz gives $\E[P/D]\ge(\E P)^2/\E[PD]$. Using $\E\zeta^2=d-1$ and $\E\zeta^4=d^2-1$ yields
+\[
+\E\frac PD\ge\frac{s(d-1)}{\lambda^2+1+(1+s)(d+1)}=\frac{d-1}{n+d+(d+2)/s}.
+\]
+The same uniform prior works at every episode. Sum the prior risks before taking the supremum, and use $\sum_{n=1}^N(n+a)^{-1}\ge\log\frac{N+1+a}{1+a}$.
+
+(b) \emph{A uniform cap on loss.} Scale both vectors to unit time by setting $u=\sqrt T y_n$ and $\beta=\sqrt T\theta$. Reflect $u$ across $\beta^\perp$ to $\mathsf H_\beta u$. For $a=\langle u,\beta\rangle>0$,
+\[
+ F(u;\beta)+F(\mathsf H_\beta u;\beta)
+ =\frac{e^a+e^{-a}-2}{\sqrt{e^{|u|^2}-1}}\ge0 .
+\]
+The Gaussian density of $u$ is larger at $u$ than at its reflection and $F(u;\beta)>0$ there. Pairing the two half-spaces gives $\E F\ge0$, hence $\E\ell_n\le\SR^*$.
+
+\emph{Decay after the burn-in.} Put $\bar\Phi=\Phi/|\Phi|$. By \cref{lem:kernel} and the inequality $\bigl|x/|x|-z/|z|\bigr|\le2|x-z|/|z|$ for nonzero vectors,
+\[
+ \ell_n=\tfrac12\SR^*|\bar\Phi(u)-\bar\Phi(\beta)|^2
+ \le\frac{2}{\SR^*}|\Phi(u)-\Phi(\beta)|^2 .
+\]
+For $m=n-1>2$, $u=\beta+Z/\sqrt m$. The moment generating function of the noncentral chi-squared law gives
+\begin{align*}
+\E|\Phi(u)-\Phi(\beta)|^2&=\bigl(1-\tfrac2m\bigr)^{-d/2}e^{\frac{sm}{m-2}}-2e^{s(1+\frac1{2m})}+e^s\\
+&\le e^s\bigl(e^{\frac{d+2s}{m-2}}-1\bigr).
+\end{align*}
+For $m\ge\max(4,d+2s+2)$ this is at most $2(e-1)e^s(d+2s)/m$, and $e^s/\SR^*=\SR^*Q$ gives $\E\ell_n\le\SR^*M/m$. For smaller $m$, $M/m\ge1$ and the cap applies. Finally $\sum_{m=1}^{N-1}\min\{1,M/m\}\le1+M(1+\log^+\frac{N-1}{M})$, and the first episode costs $\SR^*$.
+
+\emph{Absolute constants.} Let $d\ge2$, $0<s\le d$ and $z=N/(Qd)$. Since $Q\ge\max(1,1/s)$,
+\[
+ (d-1)\kappa_\perp\ge\tfrac14\SR^*Qd,\qquad
+ 1+d+(d+2)/s\le5Qd.
+\]
+Part (a) and $\log(1+z/5)\ge\frac15\log(1+z)$ give the factor $1/20$. For $z\le1$, the cap suffices since $z\le\log(1+z)/\log2$. For $z>1$, the upper bound in (b) increases with $M$, and $M\le12(e-1)Qd$. Using $2\le Qd$ gives
+\[
+ \frac{\E\Reg_N^{\SR,\mathrm{plug}}}{\SR^*Qd\log(1+z)}
+ \le\frac1{\log2}+12(e-1)\Bigl(1+\frac1{\log2}\Bigr)\le52 .
+\]
+The minimax value lies between the prior risk bound and the plug-in risk.
+\end{proof}
+
+The same reflection argument shows that, under the uniform prior on $\mathbb S_\theta$ and at any fixed positive leverage, the posterior expected Sharpe ratio is maximized by pointing along the price estimate, since the Sharpe ratio increases with the directional cosine.
+
+\begin{proof}[Proof of \cref{thm:sr-upper}]
+Only a neighborhood of the optimum contributes to the leading term. Write $t=(n-1)T$, $y_n=\theta+Z/\sqrt t$ and $\ell(y)=\SR^*-F(y;\theta)$. By \cref{lem:max}, $0\le\ell\le2\max_\Theta\SR^*$. Put $\delta_\Theta=\frac12\min_\Theta|\theta|$. On $D=\{|y-\theta|\le\delta_\Theta\}$ the fourth derivatives are uniformly bounded, so
+\[
+ \ell(y)=\tfrac12(y-\theta)^\T G(y-\theta)+c_3[(y-\theta)^{\otimes3}]+r_4(y),
+ \quad |r_4(y)|\le C_4|y-\theta|^4,
+\]
+where $G=-\nabla^2_y F(\theta;\theta)$. The cubic term integrates to zero by symmetry. Thus
+\[
+\E\ell(y_n)=\frac{\tr G}{2t}-\E\Bigl[\frac{Z^\T GZ}{2t}\mathbf 1_{D^c}\Bigr]+\E[r_4\mathbf 1_D]+\E[\ell\mathbf 1_{D^c}],
+\]
+with $D^c=\{|Z|>\delta_\Theta\sqrt t\}$. The remainder is at most $C_4d(d+2)/t^2$, and the tail terms are $O(e^{-\delta_\Theta^2t/4})$ uniformly on $\Theta$ because $\E[|Z|^2\mathbf 1_{\{|Z|>a\}}]\le2^{d/2+1}d\,e^{-a^2/4}$. \Cref{lem:hess} gives $\tr G/(2t)=\kappa/(n-1)$. Summation gives the stated regret expansion.
+
+To see why the remainder cannot be uniform down to zero, take $d\ge2$. At $n=2$, $\E\ell_2\le\SR^*$ by \cref{thm:nonasym}(b), while $\kappa\ge(d-1)\kappa_\perp\ge\frac12\SR^*Q\ge\SR^*/(2s)$, so $C\ge\kappa-\SR^*\to\infty$ as $\min_\Theta|\theta|\to0$.
+\end{proof}
+
+\begin{proof}[Proof of \cref{thm:sr-lower}]
+We convert each decision into a bounded estimator while preserving the local curvature of the loss. Write $y=\sigma^\T\phi$, $\theta=\sigma^{-1}b$, $\ell(y,\theta)=\SR^*(\theta)-F(y;\theta)$ and $G_0=-\nabla^2_yF(\theta_0;\theta_0)\succ0$. Put $|v|_{G_0}^2=v^\T G_0v$ and let $\lambda_{\max}$ be the largest eigenvalue of $G_0$.
+
+\emph{Step 1 (local curvature).} Since $\nabla_yF(\theta;\theta)=0$ and the Hessian is continuous near $(\theta_0,\theta_0)$, there are $\delta>0$ and $0<\epsilon_1<|\theta_0|$ such that, whenever $|\theta-\theta_0|\le\epsilon_1$,
+\[
+ \ell(y,\theta)\ge
+ \begin{cases}
+ (1-\eta)|y-\theta|_{G_0}^2/2,& |y-\theta|\le\delta,\\
+ c_\delta,& |y-\theta|>\delta .
+ \end{cases}
+\]
+The uniform gap $c_\delta>0$ follows from \cref{lem:max}(c).
+
+\emph{Step 2 (projection onto the local parameter set).} Choose $\epsilon_0\le\epsilon_1$ with $2\lambda_{\max}\epsilon_0^2\le c_\delta$, let $\epsilon\le\epsilon_0$, $E=\{v:|v-\theta_0|_{G_0}\le\sqrt{\lambda_{\max}}\epsilon\}$, and let $\tilde y$ be the $|\cdot|_{G_0}$-projection of $y$ onto the convex set $E$, which contains every $\theta$ with $|\theta-\theta_0|\le\epsilon$. Then $|\tilde y-\theta|_{G_0}\le|y-\theta|_{G_0}$. If $|y-\theta|\le\delta$, Step~1 gives $\ell\ge(1-\eta)\frac12|\tilde y-\theta|_{G_0}^2$. Otherwise $\ell\ge c_\delta\ge2\lambda_{\max}\epsilon^2\ge\frac12|\tilde y-\theta|^2_{G_0}$, since $E$ has $|\cdot|_{G_0}$-diameter $2\sqrt{\lambda_{\max}}\epsilon$. So
+\begin{equation}\label{eq:quadlb}
+\ell(y,\theta)\ \ge\ (1-\eta)\,\tfrac12\,|\tilde y-\theta|^2_{G_0}\qquad(|\theta-\theta_0|\le\epsilon).
+\end{equation}
+
+\emph{Step 3 (risk along the principal axes).} Put the product prior with marginal density $q_h$, $h=\epsilon/\sqrt d$, on $\theta_0+[-h,h]^d$. Its Fisher information is $(\Jz d/\epsilon^2)I_d$. The price record before episode $n\ge2$ adds $tI_d$, $t=(n-1)T$, by \cref{lem:suff}. For each unit eigenvector $v$ of $G_0$, apply \cref{lem:vt} with $\psi(\theta)=v^\T\theta$ and $\mathsf w=v$. Weighting by the eigenvalues and summing gives
+\[
+ \E\bigl[(v^\T(\tilde y_n-\theta))^2\bigr]\ge\frac1{t+\Jz d/\epsilon^2},
+ \qquad
+ \E|\tilde y_n-\theta|^2_{G_0}\ge\frac{\tr G_0}{t+\Jz d/\epsilon^2}.
+\]
+
+\emph{Step 4 (accumulation over episodes).} By \eqref{eq:quadlb} and $\tr G_0=2T\kappa(s_0,d)$, the prior average satisfies
+\[
+ \E\Reg_N^{\SR}\ge(1-\eta)\kappa(s_0,d)\sum_{k=1}^{N-1}\frac1{k+a_\epsilon}
+ \ge(1-\eta)\kappa(s_0,d)\log\frac{N+a_\epsilon}{1+a_\epsilon}.
+\]
+For the upper bound apply \cref{thm:sr-upper} on $|\theta-\theta_0|\le\epsilon$. Divide by $\log N$, let $N\to\infty$ and then $\epsilon\downarrow0$. Continuity of $\kappa$ and the arbitrariness of $\eta$ give both limits.
+\end{proof}
+
+\begin{remark}[H\'{a}jek--Le Cam]\label[remark]{rem:lecam}
+In each episode the sufficient statistic is an exact Gaussian shift, $\sigma^{-1}\hat b_t\sim N(\theta,I_d/t)$, so the local experiments are Gaussian for every $t$ and not only in the limit. \Cref{thm:sr-lower} is then a finite-sample form of the local asymptotic minimax theorem of H\'{a}jek and Le Cam~\cite{hajek1972},~\cite[Ch.~8]{vandervaart1998} for the loss $\ell$.
+\end{remark}
+
+\begin{proof}[Proof of \cref{cor:minimax}]
+The upper bound is \cref{thm:sr-upper}. Given $\eta>0$, continuity of $\kappa$ gives an interior point $\theta_0$ with $\kappa(\theta_0)\ge(1-\eta)\max_\Theta\kappa$ and a ball $V_\epsilon(\theta_0)\subset\sigma\Theta$ with $\epsilon\le\epsilon_0(\eta)$. Apply \cref{thm:sr-lower} and let $\eta\to0$.
+\end{proof}
+
+\section{CRRA utility and randomized portfolios}\label{sec:crra}
+
+A Merton investor pays a quadratic cost for estimating expected returns. We first use this identity to derive the minimax bounds. We then calculate the additional cost of executing randomized portfolios when prices are observed.
+
+\begin{remark}[Kalman--Bucy]\label[remark]{rem:kb}
+Under the prior $\theta\sim N(\theta_0,I_d/\tau)$ the posterior mean $m_t=(\tau\theta_0+\sigma^{-1}R_t)/(\tau+t)$ and covariance $V_t=I_d/(\tau+t)$ are the Kalman--Bucy filter for the constant signal $\theta$ observed through $d(\sigma^{-1}R_t)=\theta\,dt+dW_t$~\cite[Ch.~12]{liptser2001b}, and $V$ solves $\dot V=-V^2$. For $d=1$ this is the filter of Chen, Yu, and Zhao~\cite{chen2026}, whose posterior variance is $R_0/(1+R_0t)$ with $R_0=1/\tau$. The Fisher information $tI_d$ of \cref{lem:suff} is the posterior precision gained from the data.
+\end{remark}
+
+\begin{proof}[Proof of \cref{thm:crra}]
+Set $y=\gamma\sigma^\T\pi$ and $t=(n-1)T$. By \cref{lem:ce}, the loss in episode $n$ is $T|y_n-\theta|^2/(2\gamma)$. We can therefore work with mean squared estimation error.
+
+\emph{(a) Plug-in risk.} The first episode costs $T|\theta|^2/(2\gamma)$. For $n\ge2$, $y_n=\theta+Z/\sqrt t$ with $Z\sim N(0,I_d)$. The expected cost is $Td/(2\gamma t)=d/(2\gamma(n-1))$. Summing gives the harmonic term.
+
+\emph{(b) Bayes risk.} Conditional on $\mathcal G_t\vee\mathcal U$, the posterior has covariance $I_d/(\tau+t)$ by \cref{rem:kb}. Its mean minimizes the posterior squared error, with minimum $d/(\tau+t)$. The choice of portfolio leaves the law of future prices unchanged. The posterior mean therefore attains the minimum in every episode simultaneously.
+
+\emph{(c) Lower bound on the ball.} To make the prior as uninformative as possible, minimize the trace of its Fisher information among regular densities vanishing on the boundary. Writing $p=\varphi^2$ reduces this to minimizing $4\int|\nabla\varphi|^2$ subject to $\int\varphi^2=1$. The Rayleigh principle selects the first Dirichlet eigenfunction on $|\theta|\le B$. Separation of variables gives
+\[
+ \varphi(\theta)\propto|\theta|^{1-d/2}J_{d/2-1}(j_{d/2-1,1}|\theta|/B),
+ \qquad \lambda_B=j_{d/2-1,1}^2/B^2 .
+\]
+By radial symmetry $\mathcal J(p)=4\int\nabla\varphi\nabla\varphi^\T=(4\lambda_B/d)I_d$. Apply \cref{lem:vt} with $\psi(\theta)=\theta_i$ and $\mathsf w=e_i$ and sum over coordinates to obtain
+\[
+\E|y_n-\theta|^2\ \ge\ \frac{d}{t+c_dd/B^2},\qquad t=(n-1)T.
+\]
+The same prior applies to all episodes. Integrating the decreasing function $x\mapsto(x+c_dd/s_B)^{-1}$ below its left endpoint sum gives
+\[
+ \sup_{K_B}\E_b\Reg_N\ge\frac d{2\gamma}\sum_{k=0}^{N-1}\frac1{k+c_dd/s_B}
+ \ge\frac d{2\gamma}\log\Bigl(1+\frac{Ns_B}{c_dd}\Bigr).
+\]
+
+\emph{Upper bound by shrinkage.} The rule with precision $\tau$ multiplies the plug-in estimate by $t/(\tau+t)$. The error is $(\sqrt t\,Z-\tau\theta)/(\tau+t)$, including at $t=0$. Its variance and squared bias give
+\[
+ \E_\theta|y_n-\theta|^2
+ =\underbrace{\frac{dt}{(\tau+t)^2}}_{\text{variance}}
+ +\underbrace{\frac{\tau^2|\theta|^2}{(\tau+t)^2}}_{\text{squared bias}}
+ \le\frac d{\tau+t}\qquad(\tau=d/B^2).
+\]
+Isolating the first episode and integrating above the remaining sum yields
+\[
+ \sup_{K_B}\E_b\Reg_N
+ \le\frac d{2\gamma}\sum_{k=0}^{N-1}\frac{T}{\tau+kT}
+ \le\frac d{2\gamma}\Bigl[\frac T\tau+\log\Bigl(1+\frac{(N-1)T}\tau\Bigr)\Bigr].
+\]
+
+\emph{Size of the remainder.} Since $\log(1+z/c)\ge\log(1+z)-\log^+c$ and $\log u\le u-1$,
+\[
+ \Delta\ge-\frac d{2\gamma}\log^+c_d
+ =-\frac d\gamma\log^+\frac{2j_{d/2-1,1}}d
+ \ge-\frac{(2j_{d/2-1,1}-d)_+}{\gamma}.
+\] It remains to show $2j_{d/2-1,1}-d\le3d^{1/3}$. Direct evaluation gives $2j_{d/2-1,1}-d=2.14$, $2.81$, $3.28$, $3.66$ for $d=1,2,3,4$. For $d\ge5$ put $\nu=d/2-1\ge\frac32$. Qu and Wong~\cite{qu1999} prove $j_{\nu,1}<\nu+|a_1|2^{-1/3}\nu^{1/3}+\frac3{20}a_1^22^{1/3}\nu^{-1/3}$ for $\nu>0$, where $a_1\approx-2.33811$ is the first zero of the Airy function. Numerically, $j_{\nu,1}<\nu+1.85576\,\nu^{1/3}+1.03316\,\nu^{-1/3}$. So $2j_{\nu,1}-d<3.7116\,\nu^{1/3}+2.0664\,\nu^{-1/3}-2$. Since $2.0664\,\nu^{-1/3}\le2$ for $\nu\ge\frac32$ and $3.7116\,\nu^{1/3}\le3(2\nu)^{1/3}\le3d^{1/3}$, the claim follows.
+\end{proof}
+
+\begin{proof}[Proof of \cref{cor:cash}]
+By \cref{lem:ce} and \cref{thm:crra}(a), $\E g(\pi_n)-r=g(\pi^*)-r-\frac\gamma2\E|\pi_n-\pi^*|_\Sigma^2=\frac{|\theta|^2}{2\gamma}-\frac{d}{2\gamma t}$.
+\end{proof}
+
+\paragraph{Shrinkage in the burn-in.} The plug-in rule is inadmissible for $d\ge3$~\cite{stein1956,james1961}, and the variance term explains why shrinkage helps early on. For $0<t\ll\tau$ the plug-in risk $d/t$ can be large. Shrinking toward cash bounds the risk by $d/(\tau+t)\le B^2$ even when the data contain little information about the drift. With $d=10$, $\gamma=1$, $|\theta|=0.5$ and ten annual episodes, the plug-in rule loses $14.3$ in log certainty equivalent, cash loses $1.25$, and the shrinkage rule with $\tau=d/|\theta|^2$ loses $1.13$. In regret terms this is the familiar case for shrinkage in portfolio choice~\cite{jorion1986,black1992,kan2007,tu2011}.
+
+\paragraph{Randomized portfolios.} A price taker sees the same returns whichever portfolio she holds. Executing random trades can therefore add risk without improving her estimate of $b$. In the exploratory formulation of Wang, Zariphopoulou, and Zhou~\cite{wang2020a} the investor chooses a distribution over portfolios. For a distribution with mean $\bar\pi$ and covariance $\Lambda$, the exploratory wealth equation in proportions is
+\begin{equation}\label{eq:relaxed}
+\frac{dX_t}{X_t}=(r+\bar\pi^\T b)\,dt+\bigl(|\bar\pi|_\Sigma^2+\tr(\Sigma\Lambda)\bigr)^{1/2}d\bar W_t,
+\end{equation}
+with $\bar W$ a scalar Brownian motion. It is the limit of wealth when portfolios are drawn independently on a fine grid of rebalancing dates~\cite{wang2020a,jia2026accuracy,bender2026}.
+
+\begin{proposition}[Cost of executed randomization]\label[proposition]{prop:tax}
+If in episode $n$ a learning rule plays a distribution with mean $\bar\pi_n$ and covariance $\Lambda_n$, both measurable with respect to $\mathcal G_{(n-1)T}\vee\mathcal U$, under \eqref{eq:relaxed}, its regret is $\Reg^{\bar\pi}_N+\frac{\gamma T}{2}\sum_n\tr(\Sigma\Lambda_n)$, where $\Reg^{\bar\pi}_N$ is the regret of holding $\bar\pi_n$, and both rules have the same posterior of $b$. If $\Lambda_n$ maximizes the entropy-regularized objective $-\frac\gamma2\tr(\Sigma\Lambda)+\frac{\lambda_n}{2}\log\det\Lambda$ with temperature $\lambda_n>0$, then $\Lambda_n=\frac{\lambda_n}{\gamma}\Sigma^{-1}$ and the added cost is $\frac{dT}{2}\sum_n\lambda_n$.
+\end{proposition}
+
+\begin{proof}
+Under \eqref{eq:relaxed} the certainty-equivalent growth rate is $g(\bar\pi)-\frac\gamma2\tr(\Sigma\Lambda)$ by the computation of \cref{lem:ce}. The posterior depends on prices alone (\cref{lem:suff}). The first-order condition is $\gamma\Sigma=\lambda\Lambda^{-1}$.
+\end{proof}
+
+For one asset and mean-variance preferences, Wang and Zhou~\cite[Thm.~4]{wang2020b} find the exploration cost $\lambda T/2$. The cost falls on rules that execute randomized portfolios. Algorithms that train with randomized policies and execute the mean, as in Huang, Jia, and Zhou~\cite{huang2026a} and Dai, Dong, Jia, and Zhou~\cite{dai2023}, avoid it. For such algorithms the proposition agrees with the observation of Au~\cite{au2026}, for Bayesian Markowitz problems, that randomization reveals nothing about the drift when prices are observed.
+
+\section{Factor structure and predictors}\label{sec:factor}
+
+Factor restrictions and return predictors change the learning problem in opposite ways. Known factor loadings restrict the drift to a lower-dimensional space. Each additional regressor in an unrestricted return equation introduces a new coefficient for every asset.
+
+\begin{corollary}[Priced factors]\label[corollary]{cor:factor}
+Suppose $b=\mathcal L\lambda$ with a known full-rank loading matrix $\mathcal L\in\R^{d\times K}$ and unknown premia $\lambda\in\R^K$, and let the plug-in rule use the generalized least-squares estimate of $\lambda$. Then~\cref{thm:nonasym,thm:sr-upper,thm:sr-lower,cor:minimax,cor:split,thm:crra,cor:cash} hold with $d$ replaced by $K$, the sphere and the priors in the lower bounds taken inside the $K$-dimensional subspace $\mathcal S=\sigma^{-1}\mathcal L\R^K$. In \cref{lem:hess} the Hessian $G=-\nabla^2_yF(\theta;\theta)$ is unchanged, and only $\tr(GP_{\mathcal S})=\SR^*TQ(K-\chi(s))$ enters, with $P_{\mathcal S}$ the orthogonal projection onto $\mathcal S$.
+\end{corollary}
+
+\begin{proof}
+The vector $\theta$ lies in $\mathcal S$, the plug-in estimate is $\theta+P_{\mathcal S}Z/\sqrt t$, and the component of the data orthogonal to $\mathcal S$ is ancillary. In the upper bounds replace $Z$ by $P_{\mathcal S}Z$ and $\tr G$ by $\tr(GP_{\mathcal S})$, since $\theta\in\mathcal S$. In the lower bounds put the priors on $\mathcal S$ and apply \cref{lem:vt} in coordinates of $\mathcal S$. One step needs an argument. In \cref{thm:nonasym}(a) a rule may choose a direction $a\notin\mathcal S$. If $P_{\mathcal S}a\ne0$, let $\hat a=P_{\mathcal S}a/|P_{\mathcal S}a|$. For $\omega\in\mathcal S$, $\langle a,\omega\rangle=|P_{\mathcal S}a|\langle\hat a,\omega\rangle$, and since $\mathsf h$ is nonincreasing and equal to $\SR^*$ on $c\le0$, $\mathsf h(\langle a,\omega\rangle)\ge\mathsf h(\langle\hat a,\omega\rangle)$. If $P_{\mathcal S}a=0$ the loss is $\SR^*$. So directions in $\mathcal S$ suffice, and the reflection argument runs inside $\mathcal S$.
+\end{proof}
+
+When the factors are traded portfolios, the loadings are ratios of quadratic covariations, so a continuous record reveals them just as it reveals $\Sigma$.
+
+\paragraph{Predictors.} We now let expected returns depend on observable predictors and let the investor update continuously. Let $z$ be an observable process in $\R^p$ whose first coordinate is the constant $1$ and whose other $p-1$ coordinates are the predictors, and let
+\begin{equation}\label{eq:factor}
+dR_t=\Gamma z_t\,dt+\sigma\,dW_t,\qquad \Gamma\in\R^{d\times p}\ \text{unknown}.
+\end{equation}
+
+\begin{assumption}[Exogenous predictors]\label[assumption]{ass:factor}
+The process $z$ is progressively measurable and satisfies $\int_0^t|z_u|^2du<\infty$ for every finite $t$. Its law does not depend on $\Gamma$. The predictor path, the return noise $W$ and the investor's randomization $U$ are mutually independent. The investor observes $(S,z)$ and knows $\sigma$.
+\end{assumption}
+
+A stationary Ornstein--Uhlenbeck predictor with initial value and driving noise independent of the return shocks and of $U$ qualifies. A valuation ratio driven in part by the return shocks generally fails this condition~\cite{stambaugh1999}.
+
+Fix $\mathcal T>0$. We work conditionally on the predictor path. By \cref{ass:factor}, $W$ remains Brownian under this conditioning, and $U$ remains independent of the observations. Thus the conditional experiment is a regression with fixed design. The investor still uses only prices and predictors observed up to the decision time and her own randomization.
+
+For logarithmic utility the oracle holds $\pi_t^*=\Sigma^{-1}\Gamma z_t$. For any adapted portfolio $\pi$ with $\E_\Gamma[\int_0^{\mathcal T}|\pi_t|_\Sigma^2\,dt\mid z]<\infty$, put
+\[
+ \Reg_{\mathcal T}=\tfrac12\int_0^{\mathcal T}|\pi_t-\pi_t^*|_\Sigma^2\,dt .
+\]
+Completing the square in the log wealth equation gives
+\[
+ \E_\Gamma[\Reg_{\mathcal T}\mid z]
+ =\E_\Gamma\bigl[\log(X^{\pi^*}_{\mathcal T}/X^\pi_{\mathcal T})\mid z\bigr].
+\]
+For $\tau>0$ set $\mathcal I_t=\int_0^t z_u z_u^\T du$, $A_t=\tau I_p+\mathcal I_t$ and $\Psi=\Sigma^{-1/2}\Gamma$.
+
+\begin{proposition}[Bayes regret equals information]\label[proposition]{prop:bayes-factor}
+Suppose $\mathrm{vec}(\Gamma)\sim N(0,\tau^{-1}I_p\otimes\Sigma)$ independently of $(W,z,U)$. For each fixed predictor path, every rule satisfies
+\[
+ \E[\Reg_{\mathcal T}\mid z]\ge\frac d2\log\det(I_p+\tau^{-1}\mathcal I_{\mathcal T}).
+\]
+Equality holds for $\pi_t=\Sigma^{-1}\hat\Gamma_tz_t$, where $\hat\Gamma_t=(\int_0^t dR_u\,z_u^\T)A_t^{-1}$.
+\end{proposition}
+
+\begin{proof}
+For the fixed design, Gaussian updating gives the posterior mean $\hat\Gamma_t$ and covariance $A_t^{-1}\otimes\Sigma$ for the vectorized coefficients. The estimate uses the predictor path only up to $t$. The posterior covariance of the current drift $\Gamma z_t$ is $(z_t^\T A_t^{-1}z_t)\Sigma$. Thus the posterior mean minimizes the expected instantaneous loss. Its value is half the posterior mean squared error of the standardized drift,
+\[
+ \frac d2 z_t^\T A_t^{-1}z_t
+ =\frac d2\frac{d}{dt}\log\det A_t
+\]
+for almost every $t$, by Jacobi's formula. Integration gives the claim.
+
+For the same fixed path, the mutual information between $\Gamma$ and the returns is the fall in Gaussian differential entropy from prior to posterior. The covariance determinants give $\frac d2(\log\det A_{\mathcal T}-\log\det A_0)$, exactly the accumulated loss. Averaging over $z$ gives the conditional mutual information $I(\Gamma;R_{[0,\mathcal T]}\mid z)$.
+\end{proof}
+
+This is the Gaussian regression case of Duncan's information identity~\cite{duncan1970}. For $d=p=1$ it is due to Browne and Whitt~\cite{browne1996}, and the identification of extra expected log utility with mutual information is due to Amendinger, Imkeller, and Schweizer~\cite{amendinger1998} and Ankirchner, Dereich, and Imkeller~\cite{ankirchner2006}. When $\mathcal I_{\mathcal T}/\mathcal T$ has a positive definite limit, the bound grows like $\frac{dp}{2}\log\mathcal T$ (\cref{thm:factor}), which matches in continuous time the asymptotics of Clarke and Barron~\cite{clarke1990}, who show that the relative entropy between the true law of $n$ observations and the Bayes mixture is $\frac k2\log n+O(1)$ for $k$ parameters and point out the consequence for portfolio selection.
+
+\begin{theorem}[Minimax regret with predictors]\label{thm:factor}
+For $B>0$ let $\mathcal K_B=\{\Gamma:\|\Psi\|_{\mathrm{op}}\le B\}$.
+\begin{enumerate}
+\item[(a)] For every $\Gamma$, $\tau>0$ and path of $z$, the ridge rule $\pi_t=\Sigma^{-1}\hat\Gamma_tz_t$ has
+\[
+ \E_\Gamma[\Reg_{\mathcal T}\mid z]\le
+ \frac d2\log\det(I_p+\tau^{-1}\mathcal I_{\mathcal T})+\frac{p\tau}2\|\Psi\|^2_{\mathrm{op}}.
+\]
+\item[(b)] For every path of $z$ and every rule,
+\[
+ \sup_{\Gamma\in\mathcal K_B}\E_\Gamma[\Reg_{\mathcal T}\mid z]\ge
+ \frac d2\log\det\Bigl(I_p+\frac{B^2}{\Jz dp}\mathcal I_{\mathcal T}\Bigr).
+\]
+\end{enumerate}
+Hence the minimax regret over $\mathcal K_B$ is $\frac d2\log\det(I_p+\mathcal I_{\mathcal T})+\Delta$ path by path, with $-\frac{dp}{2}\log^+\frac{\Jz dp}{B^2}\le\Delta\le\frac{pB^2}{2}$. If $\mathcal I_{\mathcal T}/\mathcal T\to\bar{\mathcal I}\succ0$, it is $\frac{dp}{2}\log\mathcal T+O(1)$.
+\end{theorem}
+
+For ten assets an intercept alone gives ten unknown coefficients. Adding a predictor such as inflation introduces ten more. If the predictor satisfies \cref{ass:factor} and both designs have a positive definite limiting information matrix per unit time, the coefficient of $\log\mathcal T$ rises from five to ten. Each regret is measured against the oracle for its own specification. The increase measures the cost of learning the additional coefficients. Whether the extra predictability justifies that cost depends on the gains available to the second oracle.
+
+\begin{proof}
+\emph{(a) Variance and bias of ridge regression.} With $\Xi_t=\int_0^tdW_uz_u^\T$, $\hat\Gamma_t-\Gamma=(\sigma\Xi_t-\tau\Gamma)A_t^{-1}$, so $\Sigma^{1/2}(\pi_t-\pi^*_t)=\Sigma^{-1/2}\sigma\Xi_tA_t^{-1}z_t-\tau\Psi A_t^{-1}z_t$. Given $z$, $\Xi_t$ is centered Gaussian with $\E[\Xi_tvv^\T\Xi_t^\T\mid z]=(v^\T\mathcal I_tv)I_d$ and $\Sigma^{-1/2}\sigma$ is orthogonal, so
+\[
+\E[|\pi_t-\pi^*_t|^2_\Sigma\mid z]=d\,z_t^\T A_t^{-1}\mathcal I_tA_t^{-1}z_t+\tau^2|\Psi A_t^{-1}z_t|^2 .
+\]
+The first term is at most $d\,z_t^\T A_t^{-1}z_t$, which integrates to $d\log\det(I_p+\tau^{-1}\mathcal I_{\mathcal T})$. For the second, $\frac{d}{dt}A_t^{-1}=-A_t^{-1}z_tz_t^\T A_t^{-1}$ gives $\int_0^{\mathcal T}z_t^\T A_t^{-2}z_tdt=\tr(A_0^{-1}-A_{\mathcal T}^{-1})\le p/\tau$.
+
+\emph{(b) Information in each return equation.} The portfolio gives the estimator $\hat y_t=\Sigma^{1/2}\pi_t$ of $\Psi z_t$, with loss rate $\frac12|\hat y_t-\Psi z_t|^2$. The rotated returns $\Sigma^{-1/2}dR_t=\Psi z_t\,dt+d\tilde W_t$, $\tilde W=\Sigma^{-1/2}\sigma W$, show that the rows $\psi_i$ of $\Psi$ are observed in independent channels, each with Fisher information $\mathcal I_t$. Put on the entries of $\Psi$ the product prior $q_h$ on $[-h,h]^{dp}$, $h=B/\sqrt{dp}$, supported in $\mathcal K_B$ because $\|\Psi\|_{\mathrm{op}}\le\|\Psi\|_F$, with $\mathcal J=cI_{dp}$, $c=\Jz dp/B^2$.
+
+For row $i$, use the weight $\mathsf w=(cI_p+\mathcal I_t)^{-1}z_t$ on that row and zero elsewhere. Since $z_t$ includes the intercept, this weight is nonzero. By \cref{lem:vt},
+\[
+ \E\bigl[(\hat y_{t,i}-\psi_i^\T z_t)^2\mid z\bigr]\ge
+ z_t^\T(cI_p+\mathcal I_t)^{-1}z_t .
+\]
+Sum over $i$, halve and integrate as in \cref{prop:bayes-factor}. Finally $\log\det(I_p+c^{-1}\mathcal I_{\mathcal T})\ge\log\det(I_p+\mathcal I_{\mathcal T})-p\log^+c$.
+\end{proof}
+
+For $p=1$ the leading term agrees in form with the universal-portfolio regret~\cite{cover1991,jamshidian1992}, and the leading constant $dp/2$ is the one in the side-information bounds of Cover and Ordentlich~\cite{cover1996} and in the elliptical-potential arguments for linear bandits~\cite{lai1982,abbasiyadkori2011}. The theorem also gives the $O(1)$ remainder path by path. Bartlett et al.~\cite{bartlett2015} give adversarial analogues for fixed-design regression.
+
+\section{Wealth-only observation}\label{sec:wealth}
+
+An investor who observes wealth sees only the return on the portfolio she holds. Close to the optimum she holds nearly the tangency portfolio. Learning about the remaining $d-1$ orthogonal directions requires deviations from that portfolio, and these deviations have a quadratic cost. The same trade-off arises in dynamic pricing with an unknown demand slope~\cite{broder2012,keskin2014} and in linear bandits on the sphere~\cite{rusmevichientong2010}.
+
+\paragraph{What wealth reveals.} Let $\mathcal H_{k-1}$ be the $\sigma$-field generated by the wealth paths through episode $k-1$ and $\mathcal U$, as in \cref{def:wealthrule}. The exposure $y_k=\sigma^\T\phi_k$ for the Sharpe ratio or $y_k=\gamma\sigma^\T\pi_k$ for CRRA utility is $\mathcal H_{k-1}$-measurable. Put $\beta=\sqrt T\theta$ and $a_k=y_k/|y_k|$ when $y_k\ne0$.
+
+\begin{lemma}[Wealth is a linear-bandit reward]\label[lemma]{lem:bandit}
+Given $\mathcal H_{k-1}$ and $y_k\ne0$, observing wealth in episode $k$ is equivalent to observing a scalar Brownian motion $D$ with drift $\langle a_k,\theta\rangle$ on $[0,T]$. Its normalized endpoint is sufficient and satisfies
+\[
+ \zeta_k=\frac{D_T}{\sqrt T},\qquad
+ \mathcal L_\theta(\zeta_k\mid\mathcal H_{k-1},y_k)
+ =N(\langle a_k,\beta\rangle,1).
+\]
+If $y_k=0$, wealth is deterministic and the episode provides no information.
+\end{lemma}
+
+\begin{proof}
+Use time since the start of episode $k$ and write $W_t$ for the Brownian increment over that interval.
+
+\emph{Sharpe ratio.} The gap $Y=X-w$ stays strictly negative by \cref{lem:srform}. Since $dY_t/Y_t=-\langle y_k,\theta\rangle\,dt-y_k^\T dW_t$, define
+\[
+ D_t=-\frac{\log(Y_t/Y_0)+|y_k|^2t/2}{|y_k|}.
+\]
+
+\emph{CRRA utility.} The log wealth drift is $r+\langle y_k,\theta\rangle/\gamma-|y_k|^2/(2\gamma^2)$ and the diffusion coefficient is $y_k^\T/\gamma$. Here set
+\[
+ D_t=\frac{\gamma}{|y_k|}\Bigl(\log(X_t/X_0)-rt+\frac{|y_k|^2t}{2\gamma^2}\Bigr).
+\]
+
+Both transformations are invertible given the action. Leverage scales the drift signal and the noise by the same factor. After normalization,
+\[
+ D_t=t\langle a_k,\theta\rangle+\langle a_k,W_t\rangle .
+\]
+Conditional on the history, $a_k$ is fixed and $W$ is fresh Brownian noise. The endpoint is sufficient by the scalar version of \cref{lem:suff}. At zero exposure the risky component vanishes.
+\end{proof}
+
+The statistical experiment is thus a linear bandit on the unit sphere, as in Rusmevichientong and Tsitsiklis~\cite{rusmevichientong2010}. The portfolio loss also depends on leverage. In particular, cash costs $\SR^*$ or $T|\theta|^2/(2\gamma)$ per episode.
+
+\paragraph{Information under adaptive choices.} On cash episodes set $a_k=0$ and $\zeta_k=0$. For a fixed history the rule contributes no likelihood factor. The conditional score with respect to $\theta$ and the information through episode $n-1$ are
+\[
+ S_k=\sqrt T\,a_k(\zeta_k-\langle a_k,\beta\rangle),\qquad
+ \mathcal J_n=T\sum_{k<n}a_ka_k^\T .
+\]
+Indeed, $\E_\theta[S_k\mid\mathcal H_{k-1}]=0$ and $\E_\theta[S_kS_k^\T\mid\mathcal H_{k-1}]=Ta_ka_k^\T$, including for cash. Cross terms between scores at different dates vanish. The Fisher information in \cref{lem:vt} is therefore $\E_\theta\mathcal J_n$. Conditioning on the entire action sequence would generally reveal earlier observations.
+
+\paragraph{The rule $\ETP(L,\delta)$.} We adapt the phased policy of~\cite{rusmevichientong2010}. Each cycle $i=1,2,\dots$ has two stages.
+\begin{enumerate}
+\item \emph{Exploration.} Play $y=\delta e_j$ for one episode along each coordinate $j=1,\dots,d$. Let $\hat\beta^{(i)}_j$ be the mean of the $i$ exploration observations along $e_j$ so far.
+\item \emph{Exploitation.} Play $y=\hat\beta^{(i)}/\sqrt T$ for $\lceil Li\rceil$ episodes.
+\end{enumerate}
+Exploration dates and directions are deterministic. Iterating the conditional law in \cref{lem:bandit} gives independent errors at these dates, so $\hat\beta^{(i)}$ has the law of $\beta+Z/\sqrt i$, $Z\sim N(0,I_d)$. The expected loss per exploitation episode is $O(1/i)$. Using the estimate for order $i$ episodes keeps the total exploitation loss per cycle bounded, as is the cost of the $d$ experiments. The first $\iota-1$ cycles take at least $L(\iota-1)^2/2$ episodes, so at most $1+\sqrt{2N/L}$ cycles start by episode $N$.
+
+\begin{proof}[Proof of \cref{thm:wealth}]
+\emph{(a) Lower bound.} Following Keskin and Zeevi~\cite[Thm.~1 and Lemma~1]{keskin2014}, we first bound the information the investor can acquire at a given cost. We then use this bound to obtain a lower bound on her estimation error.
+
+\emph{Step 1 (loss near and away from the optimum).} As in Steps 1 and 2 of the proof of \cref{thm:sr-lower}, for $|\theta-\theta_0|\le\epsilon_1$ we have
+\[
+ \ell(y,\theta)\ge
+ \begin{cases}
+ c_1|y-\theta|^2,& |y-\theta|\le\delta,\\
+ c_\delta,& |y-\theta|>\delta ,
+ \end{cases}
+\]
+with $c_1,c_\delta>0$. Take $0<\delta,\epsilon_1\le|\theta_0|/4$ and reduce $\epsilon_1$ so that $4c_1\epsilon_1^2\le c_\delta$. The constants can be chosen independently of $d$ by restricting the loss to the plane spanned by $y$ and $\theta$ and using the compact range of $|\theta|$.
+
+\emph{Step 2 (information in orthogonal directions).} Let $P_0$ project onto $\theta_0^\perp$ and $|\theta-\theta_0|\le\epsilon\le\epsilon_1$. If $|y_k-\theta|\le\delta$, then $|y_k|\ge|\theta_0|/2$ and $|P_0y_k|^2\le2|y_k-\theta|^2+2\epsilon^2$. Otherwise $\ell_k\ge c_\delta$. Thus
+\[
+ T|P_0a_k|^2\le
+ \begin{cases}
+ 8T(\ell_k/c_1+\epsilon^2)/|\theta_0|^2,& |y_k-\theta|\le\delta,\\
+ T\ell_k/c_\delta,& |y_k-\theta|>\delta .
+ \end{cases}
+\]
+Both bounds are at most $\alpha(\ell_k+\epsilon^2)$ for $\alpha=\max\{8T/(c_1|\theta_0|^2),8T/|\theta_0|^2,T/c_\delta\}$.
+
+\emph{Step 3 (risk in the orthogonal directions).} Fix an orthonormal basis of $\theta_0^\perp$, denoted by $(e_j)_{j<d}$. Put $\theta=\theta_0+\sum_j\eta_je_j$ with independent coordinates of density $q_h$ and $\epsilon=h\sqrt{d-1}$. For Bayes regret $\mathcal B_N$, Step 2 gives
+\[
+ \sum_{j<d}\E e_j^\T\mathcal J_n e_j\le\alpha(\mathcal B_N+N\epsilon^2),\qquad n\le N .
+\]
+Project $y$ onto $|v-\theta_0|\le\epsilon$ to obtain $\tilde y$. Step 1 and the diameter $2\epsilon$ give $\ell\ge c_1|\tilde y-\theta|^2$ as in \eqref{eq:quadlb}. By \cref{lem:vt},
+\[
+ \E\bigl[\langle e_j,\tilde y_n-\theta\rangle^2\bigr]
+ \ge(\Jz/h^2+\E e_j^\T\mathcal J_n e_j)^{-1}.
+\]
+Summing over coordinates and using convexity of $u\mapsto1/u$ gives
+\[
+\E\ell_n\ge\frac{c_1(d-1)^2}{\alpha\mathcal B_N+(d-1)(\alpha Nh^2+\Jz/h^2)} .
+\]
+
+\emph{Step 4 (balancing prior and sample information).} Sum over $n$ and choose $h^2=\sqrt{\Jz/(\alpha N)}$ to balance the two terms involving $h$. Then
+\[
+ \mathcal B_N\bigl(\alpha\mathcal B_N+2\sqrt{\Jz}(d-1)\sqrt{\alpha N}\bigr)
+ \ge c_1(d-1)^2N .
+\]
+If the first term in parentheses is smaller, bound the sum by twice the second. Otherwise use the first term directly. In either case,
+\[
+ \mathcal B_N\ge
+ \min\Bigl\{\frac{c_1}{4\sqrt{\Jz}},2\sqrt{\Jz}\Bigr\}
+ (d-1)\sqrt{N/\alpha}.
+\]
+Choose $N_0$ so that $\epsilon\le\epsilon_1$ for $N\ge N_0$.
+
+\emph{(b) Cost of a cycle.} Each exploration episode loses at most $2\SR^*$ by \cref{lem:max}(b). For exploitation in cycle $i$, $\sqrt T y=\hat\beta^{(i)}$ has the plug-in law of \cref{thm:nonasym}(b) with $m=i$. The expected cost of the cycle, even if truncated, is at most
+\[
+ \SR^*\bigl[2d+(Li+1)\min\{1,M/i\}\bigr]\le\SR^*(2d+1+LM).
+\]
+Multiply by $1+\sqrt{2N/L}$ to obtain the first bound. With $L=(2d+1)/M$ the result is $2(2d+1)\SR^*+2\SR^*\sqrt{2NM(2d+1)}$. For $s\le d$, use $M(2d+1)\le36(e-1)Qd^2$, $12\sqrt{2(e-1)}\le23$ and $\SR^*\sqrt Q=e^{s/2}$.
+\end{proof}
+
+\begin{proof}[Proof of \cref{thm:wealth-crra}]
+\emph{(a) Cost of exploration and exploitation.} In cycle $i$ each plug-in episode has $y$ distributed as $\theta+Z/\sqrt{iT}$, so its expected loss is $d/(2\gamma i)$. Exploring along $e_j$ costs $T|\delta e_j-\theta|^2/(2\gamma)\le(\sqrt{s_B}+\delta\sqrt T)^2/(2\gamma)$. Hence the expected cycle cost is bounded by
+\[
+ \frac d{2\gamma}\Bigl[(\sqrt{s_B}+\delta\sqrt T)^2+L+\frac1i\Bigr].
+\]
+Set $L=s_B$ and sum over at most $\nu_N$ cycles using $\sum_{i\le\nu}1/i\le1+\log\nu$.
+
+\emph{(b) Local lower bound.} Let $P_0$ project onto $\theta_0^\perp$ and $|\theta-\theta_0|\le\epsilon\le|\theta_0|/4$. The loss is $\ell_k=T|y_k-\theta|^2/(2\gamma)$. When $|y_k|\ge|\theta_0|/2$, the inequality $|P_0y_k|^2\le2|y_k-\theta|^2+2\epsilon^2$ gives
+\[
+ T|P_0a_k|^2\le \frac{16\gamma}{|\theta_0|^2}\ell_k
+                  +\frac{8T}{|\theta_0|^2}\epsilon^2 .
+\]
+For smaller positions, including cash, $|y_k-\theta|\ge|\theta_0|/4$. Thus $\ell_k\ge T|\theta_0|^2/(32\gamma)$ and $T|P_0a_k|^2\le T$. Combining the cases gives
+\[
+ T|P_0a_k|^2\le\alpha_1\ell_k+\alpha_2\epsilon^2,\qquad
+ \alpha_1=\frac{32\gamma}{|\theta_0|^2},\quad\alpha_2=\frac{8T}{|\theta_0|^2}.
+\]
+
+Take the prior in Step 3 of the proof of \cref{thm:wealth}(a), with $\epsilon=h\sqrt{d-1}$. The loss is already quadratic, so we can apply \cref{lem:vt} directly to each coordinate of $y_n$. Summing the resulting bounds as before yields
+\[
+\E\ell_n\ \ge\ \frac T{2\gamma}\,\frac{(d-1)^2}{(d-1)\Jz/h^2+\alpha_1\mathcal B_N+\alpha_2Nh^2(d-1)} .
+\]
+Sum over episodes and put $h^2=\sqrt{\Jz/(\alpha_2N)}$. Then
+\[
+ \mathcal B_N\Bigl(2\sqrt{\Jz\alpha_2N}+\frac{\alpha_1\mathcal B_N}{d-1}\Bigr)
+ \ge\frac{NT(d-1)}{2\gamma}.
+\]
+Comparing the terms in parentheses as in Step 4 above gives the single bound
+\begin{align*}
+ \mathcal B_N
+ &\ge (d-1)\sqrt N\min\left\{\frac{T}{8\gamma\sqrt{\Jz\alpha_2}},
+                        \frac{2\sqrt{\Jz\alpha_2}}{\alpha_1}\right\}\\
+ &=\frac{(d-1)\sqrt{s_0N}}{16\sqrt{2\Jz}\,\gamma}.
+\end{align*}
+For this choice of $h$, $\epsilon^2=(d-1)\sqrt{\Jz}|\theta_0|/(2\sqrt{2TN})$, so $\epsilon\le|\theta_0|/4$ precisely when $N\ge32\Jz(d-1)^2/s_0$.
+
+\emph{(c) Minimax bounds.} Take $|\theta_0|=B/2$ in (b). The neighborhood lies in $K_B$, $s_0=s_B/4$, and the condition on $N$ becomes $N\ge128\Jz(d-1)^2/s_B$. For the upper bound, the infimum over rules is at most the bound of (a) for every $\delta>0$. Let $\delta\downarrow0$ and use $s_B\nu_N=s_B+\sqrt{2s_BN}$.
+\end{proof}
+
+The distinction between observing prices and observing wealth parallels the distinction between full information and bandit feedback in online convex optimization~\cite{hazan2007,shamir2013}. In \cref{sec:numerics} we compare the two observation schemes and show what happens when a wealth-only learner never explores.
+
+\section{Simulations}\label{sec:numerics}
+
+The synthetic markets below illustrate three features of the bounds. The relative costs of direction and leverage depend on dimension, learning times vary with signal strength, and the value of exploration depends on which returns the investor sees.
+
+\paragraph{Numerical methods.} We use fixed seeds for Monte Carlo. We report closed forms and deterministic quadrature as \emph{exact} to the precision shown. The plug-in Sharpe ratio $F(\theta+Z/\sqrt t;\theta)$ depends on $Z\sim N(0,I_d)$ only through its component along $\theta$ and the length of its orthogonal component, which has a chi distribution with $d-1$ degrees of freedom for $d\ge2$. We use composite Gauss--Legendre quadrature when the estimate can be close to zero and Gauss--Hermite and generalized Gauss--Laguerre rules otherwise. The result agrees with adaptive quadrature to nine digits.
+
+For two independent checks we draw volatilities uniformly on $[0.15,0.35]$, set all correlations to $0.3$ and draw the direction of $\theta$ uniformly. For $d=3$, $|\theta|=0.5$, $T=1$, $X_0=1$, $w=1.5$ and the policy $\phi=0.8\phi^*+(0.3,-0.2,0.1)^\T$, the closed form of~\cref{lem:srform} agrees with an Euler scheme with $10^3$ steps and $4\times10^5$ paths ($0.5239$ against $0.5249$, standard error $0.0023$). For $d=3$, $\gamma=3$, $|\theta|=0.5$ and $N=200$ the simulated CRRA regret of the plug-in rule is $2.972\pm0.009$ over $2\times10^4$ paths, against $2.978$ from~\cref{thm:crra}(a).
+
+\paragraph{Direction and leverage.} At $n=10$ the scaled loss in \cref{tab:kappa} exceeds its limit for one asset and falls short for three or ten. In \cref{fig:loss-components} we keep the plug-in direction and optimize leverage knowing $\theta$. By \cref{lem:kernel} the expected loss then equals $\underline\ell_n$ of \cref{thm:nonasym}(a). With one asset a direction error means taking the wrong sign. As that probability falls, the scaled loss declines toward the leverage term. With ten assets, direction errors dominate even after a thousand years.
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\textwidth]{figs/fig-loss-components.pdf}
+\caption{Scaled Sharpe-ratio loss for $|\theta|=0.5$, $T=1$ (quadrature). Dark shading gives the directional loss $m\underline\ell_{m+1}$ and light shading the additional cost of plug-in leverage. Circles mark the values in \cref{tab:kappa}. The dashed line gives the limit. Vertical scales differ.}\label{fig:loss-components}
+\end{figure}
+
+\begin{table}[!htbp]
+\centering
+\caption{Plug-in loss $(n-1)\E\ell_n$ against $\kappa(s,d)$ for $T=1$ (quadrature). A Monte Carlo check with $10^6$ draws per entry and random covariance matrices as above agrees with every entry within $2.2$ standard errors, and the largest standard error is $0.005$.}\label{tab:kappa}
+\small
+\setlength{\tabcolsep}{4pt}
+\input{tables/tab-kappa.tex}
+\end{table}
+\FloatBarrier
+
+\Cref{tab:burnin} shows that the gap between regret and $\kappa H_{N-1}$ persists even when the slopes nearly agree (\cref{fig:regret}). For $d=10$, regret rises by $23.4$ from $N=100$ to $N=1000$, against $\kappa\log10=25.3$.
+
+\begin{table}[!htbp]
+\centering
+\caption{Cumulative expected plug-in regret by quadrature and its asymptotic benchmark, $|\theta|=0.5$, $T=1$, $\phi_1=0$. The column $d/s$ approximates the burn-in $Qd$ for small $s$.}\label{tab:burnin}
+\small
+\setlength{\tabcolsep}{4pt}
+\input{tables/tab-burnin.tex}
+\end{table}
+\FloatBarrier
+
+\paragraph{Learning in calendar time.} The contours in \cref{fig:calendar} show how much stronger a signal must be to offset an increase in dimension. At $|\theta|=0.5$, reducing the number of unknown premia from ten to five cuts the time to reach $90\%$ of the oracle Sharpe ratio from $185$ years to $86$ (\cref{tab:years}). By Corollary~\ref{cor:factor}, five priced factors with known loadings give the same result as five assets.
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\textwidth]{figs/fig-calendar.pdf}
+\caption{Annual rebalancing. (a) Contours of the expected fraction of the oracle Sharpe ratio after 20 years. The dot marks $d=10$, $|\theta|=0.5$. (b) Years to reach $90\%$, with dots at the values in \cref{tab:years}. Curves interpolate quadrature results at integer dimensions.}\label{fig:calendar}
+\end{figure}
+
+\begin{table}[!htbp]
+\centering
+\caption{Years to match cash under CRRA utility ($d/|\theta|^2$, rounded), expected fraction of the oracle Sharpe ratio after 20 years and first whole year with at least $90\%$ (annual episodes, quadrature).}\label{tab:years}
+\small
+\setlength{\tabcolsep}{4pt}
+\input{tables/tab-years.tex}
+\end{table}
+\FloatBarrier
+
+\paragraph{Prices and wealth.} \Cref{fig:regret} compares the two information settings for CRRA utility. For the Sharpe ratio we take $d=2$, $s=T=1$ and simulate $2000$ replications of $2\times10^4$ episodes. Both wealth-only learners use ridge regression of $\zeta_k$ (Lemma~\ref{lem:bandit}) on $a_k$ with penalty $1$. They start at leverage $0.3\sqrt2$ in a uniformly random direction independent of $\theta$. Thereafter the greedy learner plays its estimate. In episode $k$ the exploring learner adds a copy of the estimate rotated by a right angle and scaled by $(-1)^{k-1}0.5\,k^{-1/4}$. The squared relative perturbations sum to order $\sqrt N$, the rate in \cref{thm:wealth}.
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\textwidth]{figs/fig-observation.pdf}
+\caption{Sharpe-ratio regret for $d=2$, $s=T=1$. (a) Mean regret by quadrature for prices and simulation for wealth. Both axes are logarithmic. (b) Fraction of 2000 runs above each threshold at $N=20000$. Symbols mark sample medians. Shading extends two estimated Monte Carlo standard errors on either side of each fraction, pointwise.}\label{fig:observation}
+\end{figure}
+\FloatBarrier
+
+The spread of greedy regret in \cref{fig:observation}(b) reflects the random choice of the initial direction $a$. If the past directions are $a_j=\epsilon_j a$ with $\epsilon_j=\pm1$, the ridge estimate is $a\sum_{j<k}\epsilon_j\zeta_j/k$. Hence the greedy trades stay on this line almost surely. We use this scalar update to prevent roundoff from introducing unintended exploration.
+
+By \cref{lem:bandit}, conditional on $a$ the signed observations $\epsilon_j\zeta_j$ are independent draws from $N(\langle a,\theta\rangle,1)$. Thus the greedy position converges almost surely to $a\langle a,\theta\rangle$, the optimum on this line. By \cref{lem:kernel} and bounded convergence, averaging over the initial angle gives
+\[
+\lim_{N\to\infty}\frac{1}{N}\sum_{k=1}^N\E\ell_k
+=\SR^*-\frac{2}{\pi}\int_0^{\pi/2}\sqrt{\exp(\cos^2 u)-1}\,du\approx0.548.
+\]
+
+As $N$ increases from $10^3$ to $2\times10^4$, the expected regret grows from $11.3$ to $15.7$ when prices are observed (exact), from $78\pm1$ to $364\pm6$ (slope $0.51$ on a log-log scale) for the exploring learner, and from $552\pm9$ to $10956\pm182$ (slope $1.00$) for the greedy learner. Here $\pm$ gives one standard error. In \cref{fig:observation}(b) the median regrets are $14.5$, $272$ and $10415$, respectively. The shaded bands measure sampling uncertainty in each estimated exceedance probability $\hat p$, with standard error $\sqrt{\hat p(1-\hat p)/2000}$.
+
+\begingroup\interlinepenalty=10000
+\paragraph{How tight are the bounds?} We sum expected losses over the schedule of $\ETP$, averaging exploration losses over a uniform direction of $\theta$. For $d\in\{2,5,10\}$, $s\in\{0.25,1\}$ and $N\in\{10^3,10^4\}$ we set $\delta=10^{-3}$ and $\gamma=1$, with $L=1$ for the Sharpe ratio and $L=s$ for CRRA utility. \Cref{fig:bounds} compares each bound with the regret of the rule it analyzes. The CRRA bound exceeds it by a factor between $1.05$ and $1.67$. The Sharpe-ratio bound exceeds it by a factor between $10$ and $24$, reflecting the conservative choice of $M$ in \cref{thm:nonasym}(b).
+\par\endgroup
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\textwidth]{figs/fig-bounds.pdf}
+\caption{Upper bound divided by expected regret for explore-then-plug-in. Columns give $N$ within each signal strength $s$. Darker cells indicate larger ratios within each panel. Panels (a) and (b) use \cref{thm:wealth-crra}(a) and \cref{thm:wealth}(b), respectively.}\label{fig:bounds}
+\end{figure}
+\FloatBarrier
+
+\section{Discussion and open problems}\label{sec:discussion}
+
+\paragraph{Model-free attainability.} For logarithmic utility the model-free benchmark is already logarithmic~\cite{cover1991,jamshidian1992,hazan2007}, within the long-only class. For the Sharpe-ratio criterion, we expect a stochastic-approximation scheme with Polyak--Ruppert averaging~\cite{polyak1992} to attain $\kappa'\log N$, where $\kappa'\ge\kappa$ is given by the sandwich formula for the asymptotic covariance of the averaged iterate, with $\kappa'=\kappa$ only if the gradient noise is efficient. Whether a policy-gradient method on realized wealth attains $\kappa$ itself is open.
+
+\paragraph{Constants under wealth-only observation.} For the Sharpe-ratio criterion the constant in \cref{thm:wealth}(a) is not explicit, while the upper bound grows like $e^{s/2}d\sqrt N$. Tracking constants as in \cref{thm:wealth-crra}(b) should give a lower bound of the same order in $s$ for $s\le1$. For CRRA utility, as $\delta\downarrow0$, the leading terms of \cref{thm:wealth-crra}(a) and (b) at the same Sharpe ratio differ by the factor $32\pi d/(d-1)$, about $100$ for large $d$, and those of part (c) by twice that. The van Trees step and the case split may account for some of this gap. On the grid studied here the analysis of the rule is nearly tight, since its expected regret is within a factor of $1.7$ of the upper bound (\cref{sec:numerics}).
+
+\paragraph{The slack in the CRRA minimax value.} \Cref{thm:crra} pins the minimax value down to an additive term between $-3d^{1/3}/\gamma$ and $B^2T/(2\gamma)$. Whether $d^{1/3}$ is the true order of the lower slack is open.
+
+\paragraph{Unknown covariance and discrete sampling.} With discrete returns and unknown $\Sigma$, the one-period loss of Kan and Zhou~\cite{kan2007} depends on the ratio of $d$ to the sample size~\cite{ao2019}. The calendar times in \cref{tab:years} assume known covariance. How much longer learning takes when the investor also estimates covariance from monthly data remains to be quantified.
+
+\paragraph{Correlated predictors and CRRA with continuous updating.} With predictor shocks correlated with returns, as for valuation ratios~\cite{stambaugh1999,kim1996}, conditioning on the predictor path is no longer innocuous, and a version of~\cref{thm:factor} with matching bounds is open. For CRRA utility with updating within episodes the Bayes problem is a partial-information Merton problem~\cite{gennotte1986,lakner1998,karatzas2001,bjork2010}, and we expect the same leading constant.
+
+\section*{Declarations}
+\begin{sloppypar}
+\paragraph{Code and data availability.} All markets are synthetic. The replication package includes the source, tables, figures and Python scripts. The MIT-licensed scripts are in the project repository \url{https://github.com/wilmerhenao/merton-regret}\ifx\zenodoDOI\empty\else{} and on Zenodo (\href{https://doi.org/\zenodoDOI}{doi:\zenodoDOI})\fi{}. Run \texttt{figures.py} for \cref{fig:learning,fig:regret}, \texttt{simulation\_figures.py} for the figures in \cref{sec:numerics} and \texttt{verify\_paper.py} to compare the numerical results with the manuscript.
+\end{sloppypar}
+
+\paragraph{Use of AI.} In December 2026 the author used OpenAI's ChatGPT and Codex and Anthropic's Claude for literature searches, critical review, editing and code preparation. Requests included checking proof steps, testing numerical examples and writing Lean~4 code for selected arguments.
+
+\paragraph{Author affiliation.} Wilmer Emisser Henao, Advanced Engineering, Invesco. This is independent work, carried out on the author's own equipment. The views are the author's own and not those of Invesco.
+
+\bibliographystyle{abbrv}
+\bibliography{refs}
+
+\end{document}

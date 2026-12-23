@@ -1,6 +1,6 @@
 """Figures 1 and 2 of the Merton regret paper (NumPy, SciPy and Matplotlib).
 
-Run:  python3 figures.py [outdir]     (default outdir: output/figs)
+Run:  python3 figures.py [outdir]     (default outdir: figs/ in the paper folder)
 Writes fig-learning.pdf, fig-regret.pdf and figures_results.txt (the numbers quoted in the captions).
 Every curve is exact: closed forms, or expectations computed by quadrature (mr_common). Nothing is simulated.
 Units: annual episodes, T = 1 year, gamma = 1.
@@ -17,6 +17,7 @@ import matplotlib.pyplot as plt
 
 from mr_common import Q, kappa, lower_bound_L, plugin_regret_curve, plugin_share
 from paper_location import PAPER_DIR
+from figure_style import LINES, STYLE, heading, log_time, save
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 _paper = os.path.join(HERE, PAPER_DIR)
@@ -27,14 +28,7 @@ FIG1_TH, FIG1_DA, FIG1_DB, FIG1_YEARS = 0.5, (1, 3, 10, 30), (3, 10, 30), 1000
 FIG2A_D, FIG2A_TH, FIG2A_N = 10, 0.5, 1000
 FIG2B_D, FIG2B_TH, FIG2B_N = 5, 0.5, 100000
 
-plt.rcParams.update({
-    "font.family": "serif", "mathtext.fontset": "cm", "font.size": 9,
-    "axes.labelsize": 9, "legend.fontsize": 8, "xtick.labelsize": 8, "ytick.labelsize": 8,
-    "axes.linewidth": 0.6, "lines.linewidth": 1.3, "legend.frameon": False,
-    "axes.spines.top": False, "axes.spines.right": False,
-})
-STYLES = [dict(color="0.0", ls="-"), dict(color="0.35", ls="--"),
-          dict(color="0.55", ls="-."), dict(color="0.2", ls=":")]
+STYLES = [dict(color=c, ls=ls) for c, ls in LINES]
 
 
 def etp_crra_curve(d, s, Nmax):
@@ -55,18 +49,22 @@ def etp_crra_curve(d, s, Nmax):
     return out
 
 
+@plt.rc_context(STYLE)
 def figure_learning():
     th = FIG1_TH
     s = th * th
     years = np.unique(np.round(np.logspace(0, np.log10(FIG1_YEARS), 40)).astype(int))
-    fig, ax = plt.subplots(1, 2, figsize=(6.4, 2.5), constrained_layout=True)
+    fig, ax = plt.subplots(1, 2, figsize=(6.45, 2.86))
+    fig.subplots_adjust(left=.097, right=.96, top=.86, bottom=.20, wspace=.36)
     for st, d in zip(STYLES, FIG1_DA):
         ax[0].plot(years, [plugin_share(d, th, float(t)) for t in years], label=f"$d={d}$", **st)
     ax[0].axhline(0.9, color="0.75", lw=0.6); ax[0].axhline(0.5, color="0.75", lw=0.6)
-    ax[0].set_xscale("log"); ax[0].set_ylim(-0.05, 1.02)
-    ax[0].set_xlabel("years of data"); ax[0].set_ylabel(r"$\mathbb{E}\,\mathrm{SR}/\mathrm{SR}^*$")
-    ax[0].set_title(rf"(a) Share of the oracle Sharpe ratio, $|\theta|={th:g}$", fontsize=9)
-    ax[0].legend(loc="upper left")
+    log_time(ax[0], FIG1_YEARS, "Years of data")
+    ax[0].set_ylim(-0.05, 1.02)
+    ax[0].set_ylabel("Share of oracle Sharpe ratio")
+    heading(ax[0], "a", "Learning the tangency portfolio")
+    ax[0].grid(False)
+    ax[0].legend(loc="lower right")
 
     t = np.logspace(0, np.log10(FIG1_YEARS), 400)
     oracle = s / 2
@@ -74,21 +72,24 @@ def figure_learning():
         ax[1].plot(t, 0.5 * (s - d / t), label=f"$d={d}$", **st)   # Corollary 2.11 with gamma = 1
         ax[1].plot([d / s], [0], "o", ms=3, color=st["color"])
     ax[1].axhline(oracle, color="0.0", lw=0.8)
-    ax[1].text(1.2, oracle + 0.007, r"oracle $|\theta|^2/2$", fontsize=8)
+    ax[1].text(1.2, oracle + 0.007, r"Oracle $|\theta|^2/2$", fontsize=9)
     ax[1].axhline(0.0, color="0.75", lw=0.6)
-    ax[1].text(1.2, 0.007, "cash", fontsize=8, color="0.4")
-    ax[1].set_xscale("log"); ax[1].set_ylim(-0.3, oracle + 0.035)
-    ax[1].set_xlabel("years of data")
+    ax[1].text(1.2, 0.007, "Cash", fontsize=9, color="0.4")
+    log_time(ax[1], FIG1_YEARS, "Years of data")
+    ax[1].set_ylim(-0.3, oracle + 0.045)
     ax[1].set_ylabel("CE growth over cash")
-    ax[1].set_title(r"(b) Log utility: breakeven at $d/|\theta|^2$ years", fontsize=9)
+    heading(ax[1], "b", "Log utility and cash")
+    ax[1].grid(False)
     ax[1].legend(loc="lower right")
-    fig.savefig(os.path.join(OUT, "fig-learning.pdf"))
+    save(fig, os.path.join(OUT, "fig-learning.pdf"))
     plt.close(fig)
 
 
+@plt.rc_context(STYLE)
 def figure_regret():
     res = {}
-    fig, ax = plt.subplots(1, 2, figsize=(6.4, 2.5), constrained_layout=True)
+    fig, ax = plt.subplots(1, 2, figsize=(6.45, 2.86))
+    fig.subplots_adjust(left=.097, right=.96, top=.86, bottom=.20, wspace=.36)
     d, th, Nmax = FIG2A_D, FIG2A_TH, FIG2A_N
     s = th * th
     N = np.arange(1, Nmax + 1)
@@ -96,12 +97,13 @@ def figure_regret():
     H = np.concatenate([[0.0], np.cumsum(1.0 / np.arange(1, Nmax))])
     lower = np.cumsum([lower_bound_L(d, th, n) for n in N])      # sum of L_n, Theorem 2.6(a)
     ax[0].plot(N, kappa(s, d) * H, label=r"$\kappa\,H_{N-1}$", **STYLES[1])
-    ax[0].plot(N, reg, label="plug-in", **STYLES[0])
-    ax[0].plot(N, lower, label="lower bound on the sphere", **STYLES[2])
-    ax[0].set_xscale("log")
-    ax[0].set_xlabel("episodes (years) $N$"); ax[0].set_ylabel("Sharpe-ratio regret")
-    ax[0].set_title(rf"(a) Burn-in, then slope $\kappa$ ($d={d}$, $|\theta|={th:g}$)", fontsize=9)
-    ax[0].legend(loc="upper left")
+    ax[0].plot(N, reg, label="Plug-in", **STYLES[0])
+    ax[0].plot(N, lower, label="Sphere lower bound", **STYLES[2])
+    log_time(ax[0], Nmax, r"Episodes, $N$")
+    ax[0].set_ylabel("Sharpe-ratio regret")
+    heading(ax[0], "a", "Regret during and after burn-in")
+    ax[0].set_ylim(-3, 92)
+    ax[0].legend(loc="upper left", frameon=True, facecolor="white", edgecolor="none", framealpha=1)
     res["2a"] = dict(Qd=float(Q(s)) * d, reg=reg, lower=lower, kH=kappa(s, d) * H)
 
     d, th, Nmax = FIG2B_D, FIG2B_TH, FIG2B_N
@@ -112,14 +114,16 @@ def figure_regret():
     etp = etp_crra_curve(d, s, Nmax)
     nu = 1 + np.sqrt(2 * N / s)
     etp_bound = d / 2 * (2 * s * nu + 1 + np.log(nu))             # Theorem 2.13(a), delta -> 0
-    ax[1].plot(N, etp_bound, label="wealth only: upper bound", **STYLES[2])
-    ax[1].plot(N, etp, label="wealth only: explore-then-plug-in", **STYLES[0])
-    ax[1].plot(N, price, label="prices: plug-in", **STYLES[1])
-    ax[1].set_xscale("log"); ax[1].set_yscale("log")
-    ax[1].set_xlabel("episodes (years) $N$"); ax[1].set_ylabel("CRRA regret ($\\gamma=1$)")
-    ax[1].set_title(rf"(b) CRRA, prices vs. wealth, $d={d}$", fontsize=9)
-    ax[1].legend(loc="upper left")
-    fig.savefig(os.path.join(OUT, "fig-regret.pdf"))
+    ax[1].plot(N, etp_bound, label="ETP bound", **STYLES[2])
+    ax[1].plot(N, etp, label="Wealth, ETP", **STYLES[0])
+    ax[1].plot(N, price, label="Prices, plug-in", **STYLES[1])
+    log_time(ax[1], Nmax, r"Episodes, $N$")
+    ax[1].set_yscale("log")
+    ax[1].set_ylabel("CRRA regret ($\\gamma=1$)")
+    heading(ax[1], "b", "Prices and wealth")
+    ax[1].set_ylim(.08, 3500)
+    ax[1].legend(loc="upper left", frameon=True, facecolor="white", edgecolor="none", framealpha=1)
+    save(fig, os.path.join(OUT, "fig-regret.pdf"))
     plt.close(fig)
     above = np.nonzero(etp > price)[0]
     res["2b"] = dict(price=price, etp=etp, bound=etp_bound, cross=int(above[0]) + 1,

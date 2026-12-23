@@ -1,0 +1,28 @@
+cff-version: 1.2.0
+type: software
+message: "Please cite the accompanying preprint when using the numerical results."
+title: "Replication code for How Long Does It Take to Learn a Portfolio?"
+authors:
+  - family-names: "Emisser Henao"
+    given-names: "Wilmer"
+repository-code: "https://github.com/wilmerhenao/merton-regret"
+url: "https://wilmerhenao.github.io/papers/merton-regret/"
+version: "1.0.0"
+license: MIT
+keywords:
+  - portfolio choice
+  - estimation risk
+  - Merton problem
+  - regret
+  - statistical learning
+preferred-citation:
+  type: unpublished
+  title: "How Long Does It Take to Learn a Portfolio? Sharp Regret Bounds for Mean-Variance and Merton Investors"
+  authors:
+    - family-names: "Emisser Henao"
+      given-names: "Wilmer"
+  year: 2026
+  month: 12
+  version: "1"
+  notes: "Preprint"
+  url: "https://wilmerhenao.github.io/papers/merton-regret/"

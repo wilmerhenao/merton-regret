@@ -4,7 +4,7 @@ The expected Sharpe ratio of the plug-in policy after t years of data, E F(theta
 the Gaussian vector Z only through its component along theta and the norm of the orthogonal part, so it is a
 2-D integral, computed by mr_common.expected_sr (composite Gauss-Legendre, agrees with adaptive scipy quadrature
 to 1e-9). Nothing in this script is random. Units: T = 1 year, annual episodes.
-Writes quadrature_tables_results.txt and output/tables/tab-burnin.tex and tab-years.tex.
+Writes quadrature_tables_results.txt and the paper folder's tables/tab-burnin.tex and tab-years.tex.
 Run: python3 quadrature_tables.py   (about half a minute)
 """
 import os

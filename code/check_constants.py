@@ -9,7 +9,7 @@ Every check has its own seeded generator, so its output does not depend on which
 The test markets are synthetic: volatilities uniform on [0.15, 0.35], pairwise correlation 0.3 and a random
 direction of theta, rescaled to the stated Sharpe ratio (market(d, sharpe, seed)). The quantities checked depend
 on the market only through |theta| (Lemmas 2.3 and 3.2), so a random covariance matrix tests
-that invariance. Writes check_constants_results.txt and output/tables/tab-kappa.tex.
+that invariance. Writes check_constants_results.txt and the paper folder's tables/tab-kappa.tex.
 Run: python3 check_constants.py   (about one minute)
 """
 import os
